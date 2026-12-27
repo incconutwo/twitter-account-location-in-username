@@ -22,6 +22,9 @@ const CLOUD_BACKOFF_MAX  = 60_000;       // max backoff ms
 
 const ELEMENT_SELECTORS =
   'article[data-testid="tweet"], [data-testid="UserCell"], [data-testid="User-Names"], [data-testid="User-Name"]';
+// Classic app and rebuilt app (marked by xweb.js)
+const TWEET_SELECTOR = 'article[data-testid="tweet"], article[data-tf-post]';
+const NAME_SELECTOR  = '[data-testid="User-Name"], [data-tf-name]';
 
 // ─────────────────────────────────────────────────────────────
 //  State
@@ -550,7 +553,7 @@ async function drainTwitter() {
       if (fresh.location && !getCountryFlag(fresh.location)) {
         // Bypass invalid manual location in re-check
       } else {
-        req.resolve({ location: fresh.location, verified: fresh.verified, timezone: fresh.timezone ?? null, isRegion: fresh.isRegion ?? false, source: 'cache' });
+        req.resolve({ location: fresh.location, verified: fresh.verified, timezone: fresh.timezone ?? null, isRegion: fresh.isRegion ?? false, following: fresh.following, source: 'cache' });
         flightMap.delete(req.screenName);
         return done();
       }
@@ -563,9 +566,10 @@ async function drainTwitter() {
       if (settled) return;
       settled = true;
       const validLoc = (e.data.location && getCountryFlag(e.data.location)) ? e.data.location : null;
-      if (!e.data.isRateLimited) record(req.screenName, validLoc, e.data.verified, null, e.data.is_region, e.data.following);
+      // A failed request says nothing about the account, so don't cache it as "no location"
+      if (!e.data.isRateLimited && !e.data.failed) record(req.screenName, validLoc, e.data.verified, null, e.data.is_region, e.data.following);
       const tz = dataMap.get(req.screenName)?.timezone ?? null;
-      const result = { location: validLoc, verified: e.data.verified ?? false, timezone: tz, isRegion: e.data.is_region, following: e.data.following, isRateLimited: !!e.data.isRateLimited, source: 'twitter' };
+      const result = { location: validLoc, verified: e.data.verified ?? false, timezone: tz, isRegion: e.data.is_region, following: !!(e.data.following || dataMap.get(req.screenName)?.following), isRateLimited: !!(e.data.isRateLimited || e.data.failed), source: 'twitter' };
       req.resolve(result);
       flightMap.delete(req.screenName);
       if (validLoc) enqueueSubmission(req.screenName, validLoc, result.verified);
@@ -595,9 +599,24 @@ async function drainTwitter() {
 // ─────────────────────────────────────────────────────────────
 //  Renderer — flag injection, sync path, pending queue
 // ─────────────────────────────────────────────────────────────
+// Hide or restore a post. The rebuilt app frames each timeline post in a link
+// wrapper, which has to go too or it leaves an empty row behind.
+function setHidden(article, hide) {
+  const frame = XWeb.isActive() ? article.closest('[role="link"][data-href]') : null;
+  for (const el of [article, frame]) if (el) el.style.display = hide ? 'none' : '';
+  if (hide) {
+    article.dataset.locationHidden = 'true';
+    if (frame) frame.dataset.tfHiddenFrame = '1';
+  } else {
+    delete article.dataset.locationHidden;
+    if (frame) delete frame.dataset.tfHiddenFrame;
+  }
+}
+
 function findHandle(container) {
-  const nameWrap = container.querySelector('[data-testid="User-Name"]');
+  const nameWrap = container.querySelector(NAME_SELECTOR);
   if (!nameWrap) return null;
+  if (nameWrap.hasAttribute('data-tf-name')) return nameWrap.getAttribute('data-tf-name');
   for (const a of nameWrap.querySelectorAll('a[href^="/"]')) {
     const m = a.getAttribute('href').match(/^\/([^\/\?]+)$/);
     if (m && !['home','explore','notifications','messages','search'].includes(m[1])) return m[1];
@@ -638,6 +657,13 @@ function checkIsOwnPost(container, screenName) {
       }
     }
 
+    // Rebuilt app: the Profile item in the side navigation
+    if (!cachedCurrentUser) {
+      const href = document.querySelector('nav svg[data-icon="icon-person"]')?.closest('a[href]')?.getAttribute('href');
+      const m = href?.match(/^\/([a-zA-Z0-9_]{1,15})\/?$/);
+      if (m) cachedCurrentUser = m[1].toLowerCase();
+    }
+
     // Check nav profile links with aria-label containing "Profile"
     if (!cachedCurrentUser) {
       const navProfile = document.querySelector('nav a[href^="/"][aria-label*="Profile" i]');
@@ -674,11 +700,8 @@ async function processNode(container, screenName) {
   if (currentHandle && currentHandle !== screenName) {
     // DOM Node Recycled! Clean up previous state to prevent visual leaks
     container.querySelectorAll('.tf-flag').forEach(el => el.remove());
-    const article = container.closest('article[data-testid="tweet"]');
-    if (article) {
-      article.style.display = '';
-      delete article.dataset.locationHidden;
-    }
+    const article = container.closest(TWEET_SELECTOR);
+    if (article) setHidden(article, false);
     delete container.dataset.tfDone;
   }
   
@@ -717,11 +740,8 @@ async function processNode(container, screenName) {
       
     const isOwnPost = checkIsOwnPost(container, screenName);
     if (isOwnPost) {
-      const article = container.closest('article[data-testid="tweet"]');
-      if (article && article.dataset.locationHidden === 'true') {
-        article.style.display = '';
-        delete article.dataset.locationHidden;
-      }
+      const article = container.closest(TWEET_SELECTOR);
+      if (article && article.dataset.locationHidden === 'true') setHidden(article, false);
     }
 
     let isFollowing = following;
@@ -729,7 +749,7 @@ async function processNode(container, screenName) {
     const isProfileOfUser = pathFirst === screenName.toLowerCase() && !['home','explore','notifications','messages','search','i','settings'].includes(pathFirst);
 
     if (!isFollowing && isProfileOfUser) {
-      const primaryCol = document.querySelector('[data-testid="primaryColumn"]');
+      const primaryCol = document.querySelector('[data-testid="primaryColumn"]');   // classic app only
       const profileUnfollow = primaryCol ? primaryCol.querySelector('[data-testid="placementTracking"] [data-testid$="-unfollow"], [data-testid="userActions"] ~ div [data-testid$="-unfollow"]') : null;
       if (profileUnfollow) {
         isFollowing = true;
@@ -756,10 +776,9 @@ async function processNode(container, screenName) {
     const shouldBypass = isOwnPost || (bypassFollowedMode && isFollowing);
 
     if (doFilter && !shouldBypass) {
-      const article = container.closest('article[data-testid="tweet"]');
+      const article = container.closest(TWEET_SELECTOR);
       if (article) {
-        article.style.display = 'none';
-        article.dataset.locationHidden = 'true';
+        setHidden(article, true);
         container.dataset.tfDone = '1';
         const lowerHandle = screenName.toLowerCase();
         if (article.dataset.tfCountedHidden !== lowerHandle) {
@@ -787,7 +806,7 @@ async function processNode(container, screenName) {
       if (cName) spotCountry(cName, COUNTRY_FLAGS[cName]);
     } catch (_) {}
 
-    const nameWrap = container.querySelector('[data-testid="User-Name"]');
+    const nameWrap = container.querySelector(NAME_SELECTOR);
     if (!nameWrap || nameWrap.querySelector('.tf-flag')) { container.dataset.tfDone = '1'; return; }
 
     const badge = document.createElement('span');
@@ -852,8 +871,11 @@ async function processNode(container, screenName) {
       }
     }
 
+    const xwebBlock = nameWrap.querySelector(':scope > [data-tf-block]');
     const isVertical = nameWrap && window.getComputedStyle(nameWrap).flexDirection === 'column';
-    if (isVertical && anchor) {
+    if (xwebBlock) {
+      xwebBlock.insertAdjacentElement('afterend', badge);
+    } else if (isVertical && anchor) {
       anchor.insertAdjacentElement('afterend', badge);
     } else if (handleContainer && handleContainer !== nameWrap) {
       handleContainer.insertAdjacentElement('afterend', badge);
@@ -1131,8 +1153,26 @@ function trackElement(el) {
   viewport.observe(el);
 }
 
+// Rebuilt app: track posts once their author is rendered, and again if X reuses
+// the node for someone else or re-renders the header without our badge
+function trackXWeb(root) {
+  for (const { article, handle } of XWeb.scan(root)) {
+    const reused = article.dataset.tfHandle && article.dataset.tfHandle !== handle;
+    const lostBadge = article.dataset.tfDone === '1' && !article.dataset.locationHidden && !article.querySelector('.tf-flag');
+    // Also covers a new article placed inside a wrapper we hid earlier
+    if (reused || (!article.dataset.locationHidden && article.closest('[data-tf-hidden-frame]'))) setHidden(article, false);
+    if (reused) article.querySelectorAll('.tf-flag').forEach(el => el.remove());
+    if (reused || lostBadge) {
+      delete article.dataset.tfDone;
+      delete article.dataset.tfWatch;
+    }
+    trackElement(article);
+  }
+}
+
 function initialSweep() {
   if (!enabled || gone()) return;
+  if (XWeb.isActive()) return trackXWeb(document.body);
   for (const el of document.querySelectorAll(ELEMENT_SELECTORS)) {
     if (!el.dataset.tfWatch) trackElement(el);
   }
@@ -1254,7 +1294,10 @@ async function boot() {
     if (pending.size === 0) return;
     const nodes = Array.from(pending);
     pending = new Set();
-    for (const n of nodes) trackElement(n);
+    for (const n of nodes) {
+      if (!XWeb.isActive()) trackElement(n);
+      else if (n.isConnected) trackXWeb(n);
+    }
   };
   const scheduleFlush = () => { if (!drainTimer) drainTimer = setTimeout(() => { drainTimer = null; flush(); }, DRAIN_INTERVAL); };
 
@@ -1263,6 +1306,11 @@ async function boot() {
     for (const mu of mutations) {
       for (const node of mu.addedNodes) {
         if (node.nodeType !== 1) continue;
+
+        if (XWeb.isActive()) {
+          if (!node.classList.contains('tf-flag')) pending.add(node);
+          continue;
+        }
         
         // Fast test-id pre-filter: Skip subtree query if no data-testid attributes exist anywhere in the hierarchy
         const hasTestId = node.hasAttribute('data-testid') || (node.querySelector && node.querySelector('[data-testid]'));
@@ -1303,11 +1351,10 @@ async function boot() {
           const validPassiveLoc = (u.location && getCountryFlag(u.location)) ? u.location : undefined;
           record(u.screen_name, validPassiveLoc, u.verified, null, u.is_region, u.following);
           if (u.following) {
-            document.querySelectorAll(`[data-tf-handle="${u.screen_name.toLowerCase()}"]`).forEach(el => {
-              const article = el.closest('article[data-testid="tweet"]');
+            document.querySelectorAll(`[data-tf-handle="${u.screen_name}" i]`).forEach(el => {
+              const article = el.closest(TWEET_SELECTOR);
               if (article && article.dataset.locationHidden === 'true') {
-                article.style.display = '';
-                delete article.dataset.locationHidden;
+                setHidden(article, false);
                 delete el.dataset.tfDone;
                 processNode(el, u.screen_name);
               }
@@ -1340,11 +1387,8 @@ async function boot() {
     document.querySelectorAll('[data-tf-handle]').forEach(el => {
       const handle = el.dataset.tfHandle;
       if (!handle) return;
-      const article = el.closest('article[data-testid="tweet"]');
-      if (article && article.dataset.locationHidden === 'true') {
-        article.style.display = '';
-        delete article.dataset.locationHidden;
-      }
+      const article = el.closest(TWEET_SELECTOR);
+      if (article && article.dataset.locationHidden === 'true') setHidden(article, false);
       delete el.dataset.tfDone;
       processNode(el, handle);
     });
@@ -1359,9 +1403,7 @@ async function boot() {
         if (watcherRef) watcherRef.observe(document.body, { childList: true, subtree: true });
       } else {
         document.querySelectorAll('.tf-flag').forEach(f => f.remove());
-        document.querySelectorAll('[data-location-hidden]').forEach(el => {
-          el.style.display = ''; delete el.dataset.locationHidden;
-        });
+        document.querySelectorAll('[data-location-hidden]').forEach(el => setHidden(el, false));
         viewport.disconnect();
         watched = new WeakSet();
         if (watcherRef) watcherRef.disconnect();
