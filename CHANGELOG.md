@@ -2,6 +2,17 @@
 
 All notable changes to the **X/Twitter Location Flags, Time & Blocker** extension will be documented in this file.
 
+## [Unreleased]
+
+### Fixes
+*   **X's new web app:** Flags and country/VPN filtering work again on posts in X's rebuilt site, which has no `data-testid` attributes (new `xweb.js`).
+*   Read X's API responses on `api.x.com` as well as `x.com/i/api`, and no longer pick up a query ID that only works on the former.
+*   Failed lookups are no longer cached as "no location" for 14 days.
+*   Accounts you follow are no longer hidden when the follow signal arrives before the location lookup.
+*   A followed account with capital letters in its handle is now restored as soon as the follow is detected.
+
+---
+
 ## [1.2.2] - 2026-10-07
 
 ### 🚀 New Features & Capabilities

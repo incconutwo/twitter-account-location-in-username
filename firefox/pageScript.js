@@ -24,6 +24,25 @@
     }
   }
 
+  // The classic /i/api lookup also works from the rebuilt app (<html data-app-version>),
+  // whose own AboutAccountQuery lives on api.x.com under a different ID
+  const STABLE_QUERY_ID = 'XRqGa7EeokUU5kppkh13EA';
+  const isRebuiltApp = () => document.documentElement.hasAttribute('data-app-version');
+
+  // X's API in both apps: x.com/i/api/… (classic) and api.x.com/… (rebuilt).
+  // Chat and DM requests are never read.
+  const PRIVATE_PATH = /\/dm([\/_.]|[a-z]*$)|xchat|inbox|directmessage/i;
+  function isApiUrl(url) {
+    try {
+      const u = new URL(url, window.location.href);
+      if (PRIVATE_PATH.test(u.pathname)) return false;
+      if (u.origin === window.location.origin) return /^\/i\/api\/(graphql|1\.1|2)\//.test(u.pathname);
+      return u.origin === 'https://api.x.com' && /^\/(graphql|1\.1|2)\//.test(u.pathname);
+    } catch (e) {
+      return false;
+    }
+  }
+
   // Hardcoded fallback — only used if sniffing fails
   const FALLBACK_BEARER = 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 
@@ -132,7 +151,7 @@
       if (sName && typeof sName === 'string') {
         const uLegacy = current.legacy || {};
         const profile = current.about_profile || uLegacy.about_profile || current.user_profile || null;
-        const isFollow = !!(current.following || uLegacy.following || current.viewer_relationship?.following);
+        const isFollow = !!(current.following || uLegacy.following || current.viewer_relationship?.following || current.relationship_perspectives?.following);
         const hasAccountBasedIn = !!profile?.account_based_in;
         const loc = profile?.account_based_in || null;
         const isVer = !!(
@@ -217,6 +236,7 @@
 
   // Discover the AboutAccountQuery ID by scanning Twitter's loaded JS bundles
   async function discoverQueryId() {
+    if (isRebuiltApp()) return (activeQueryId = STABLE_QUERY_ID);
     if (queryIdDiscovered && activeQueryId) return activeQueryId;
     
     // Method 1: Scan inline script contents (does not make network requests, completely CSP-safe)
@@ -238,7 +258,7 @@
     }
     
     // Method 2: Fallback — try known recent IDs
-    const fallbackIds = ['XRqGa7EeokUU5kppkh13EA', 'GsbGOVoqyItTRx7Cr4owgQ'];
+    const fallbackIds = [STABLE_QUERY_ID, 'GsbGOVoqyItTRx7Cr4owgQ'];
     for (const id of fallbackIds) {
       try {
         const testUrl = `${window.location.origin}/i/api/graphql/${id}/AboutAccountQuery?variables=${encodeURIComponent(JSON.stringify({screenName: "x"}))}`;
@@ -265,8 +285,8 @@
   function sniffQueryId(url) {
     if (typeof url !== 'string') return;
     
-    // Only capture query IDs from AboutAccountQuery endpoints specifically
-    if (url.includes('/graphql/') && url.includes('AboutAccount')) {
+    // Only IDs from the classic endpoint are valid for our /i/api lookup
+    if (url.includes('/i/api/graphql/') && url.includes('AboutAccount')) {
       const match = url.match(/\/graphql\/([a-zA-Z0-9_-]+)\//);
       if (match && match[1] && match[1] !== activeQueryId) {
         activeQueryId = match[1];
@@ -286,6 +306,10 @@
       Object.assign(headerObj, headers);
     }
     
+    // Keep the last complete set: some requests carry no credentials
+    const names = Object.keys(headerObj).map(k => k.toLowerCase());
+    if (!names.includes('authorization') || !names.includes('x-csrf-token')) return;
+
     // Sniff Bearer token from Twitter's own API calls
     const auth = headerObj['authorization'] || headerObj['Authorization'];
     if (auth && auth.startsWith('Bearer ') && !discoveredBearerToken) {
@@ -320,30 +344,27 @@
 
   const originalFetch = window.fetch;
   window.fetch = async function(...args) {
-    const [url, options] = args;
+    const [input, options] = args;
+    const url = typeof input === 'string' ? input : input?.url || input?.href;
     sniffQueryId(url);
-    if (typeof url === 'string' && url.includes('/i/api/graphql')) {
-      if (options?.headers) captureHeaders(options.headers);
-      
-      // SNOOP: Intercept the response to find users
-      try {
-        const response = await originalFetch.apply(this, args);
-        const clone = response.clone();
-        clone.json().then(data => broadcastPassiveData(data)).catch(() => {});
-        return response;
-      } catch(e) {
-        return originalFetch.apply(this, args);
-      }
-    }
-    return originalFetch.apply(this, args);
+    if (!url || !isApiUrl(url)) return originalFetch.apply(this, args);
+
+    const headers = options?.headers || input?.headers;
+    if (headers) captureHeaders(headers);
+
+    // SNOOP: read a copy of the response to find users
+    const response = await originalFetch.apply(this, args);
+    response.clone().json().then(data => broadcastPassiveData(data)).catch(() => {});
+    return response;
   };
 
   const originalXHROpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function(method, url, ...rest) {
-    this._url = url;
+    this._url = String(url);
+    this._headers = null;
     sniffQueryId(url);
     this.addEventListener('load', () => {
-      if (this._url && (this._url.includes('/i/api/graphql') || this._url.includes('/1.1/')) && this.responseText) {
+      if (this._url && isApiUrl(this._url) && this.responseText) {
         try {
           const data = JSON.parse(this.responseText);
           broadcastPassiveData(data);
@@ -355,7 +376,7 @@
 
   const originalXHRSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function(...args) {
-    if (this._url?.includes('/i/api/graphql') && this._headers) {
+    if (this._url && isApiUrl(this._url) && this._headers) {
       captureHeaders(this._headers);
     }
     return originalXHRSend.apply(this, args);
@@ -439,11 +460,15 @@
           referrerPolicy: 'origin-when-cross-origin'
         }, 5000);
 
-        // If 400, the query ID is stale — re-discover and retry once
-        if (response.status === 400 && queryIdDiscovered) {
+        // 400/404: the query ID is stale or belongs to the other API, so retry once
+        if (response.status === 400 || response.status === 404) {
+          const staleId = activeQueryId;
           queryIdDiscovered = false;
           activeQueryId = null;
           await discoverQueryId();
+          if (activeQueryId === staleId) activeQueryId = STABLE_QUERY_ID;
+          queryIdDiscovered = true;
+          sendToContent('__queryIdDiscovered', { queryId: activeQueryId });
           url = `${baseUrl}/i/api/graphql/${activeQueryId}/AboutAccountQuery?variables=${variables}`;
           response = await fetchWithTimeout(url, {
             method: 'GET',
@@ -465,7 +490,7 @@
                            userResult?.verified === true ||
                            userResult?.legacy?.verified === true ||
                            userResult?.legacy?.is_blue_verified === true;
-          const following = userResult?.legacy?.following === true || userResult?.following === true;
+          const following = userResult?.legacy?.following === true || userResult?.following === true || userResult?.relationship_perspectives?.following === true;
           sendToContent('__userDataResponse', { screenName, location, verified, is_region, following, requestId, is_account_based_in: !!location });
         } else {
           if (response.status === 429) {
@@ -475,10 +500,10 @@
               sendToContent('__rateLimitInfo', { resetTime: parseInt(reset), waitTime });
             }
           }
-          sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId, isRateLimited: response.status === 429 });
+          sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId, isRateLimited: response.status === 429, failed: true });
         }
       } catch (error) {
-        sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId });
+        sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId, failed: true });
       }
     }
 
