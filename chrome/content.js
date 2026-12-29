@@ -6,21 +6,22 @@ const EXPIRY_DAYS       = 90;
 const STALE_WINDOW_DAYS = 120;
 const EXPIRY_EMPTY_DAYS = 14;
 const STORE_LIMIT       = 10000;
-const MEMORY_CACHE_LIMIT = 1000;
+const MEMORY_CACHE_LIMIT = 10000;
 const CLOUD_BATCH_MAX   = 50;
 const MISS_TTL          = 86_400_000;    // 24h cooldown for failed/not found users
 const DRAIN_INTERVAL    = 60;            // ms – micro-batch MutationObserver events
 const TWITTER_PARALLEL  = 3;
 const TWITTER_STAGGER_MS = 1000; // Paced delay between Twitter lookup batches to prevent 429 rate limits
-const LAZY_DELAY_MS     = 600;  // Debounce: ignore elements scrolled past quickly
+const LAZY_DELAY_MS     = 150;  // Debounce: ignore elements scrolled past quickly
 const SUBMIT_FLUSH_MS   = 600_000;       // 10 min auto-flush cloud submissions
 const CLOCK_TICK_MS     = 60_000;        // local-time refresh interval
 const COUNTRY_TOTAL     = 195;
 const NEGATIVE_MAP_CAP  = 10000;         // max negative cache entries
 const CLOUD_BACKOFF_BASE = 1000;         // base backoff ms for cloud failures
 const CLOUD_BACKOFF_MAX  = 60_000;       // max backoff ms
-const CLOUD_INITIAL_BATCH_MS = 300;      // fast 300ms flush on initial load / after pause
-const CLOUD_SCROLL_BATCH_MS  = 2000;     // 2s coalesced batch window during continuous scroll
+const CLOUD_INITIAL_BATCH_MS = 50;       // fast 50ms flush on initial load / after pause
+const CLOUD_SCROLL_BATCH_MS  = 500;      // 500ms coalesced batch window during continuous scroll
+const RATE_LIMIT_RETRY_MS    = 125_000;  // just past the 2 min negative-cache entry
 const CLOUD_MISS_COOLDOWN_MS = 3 * 86_400_000; // 3-day cooldown before re-asking Cloudflare for a known D1 miss
 
 // 2026 X UI: posts are bare <article> elements and user rows are div[role="link"][data-href].
@@ -270,7 +271,7 @@ async function hydrate() {
           const hasRecentCloudCheck = entry.cloudCheckedAt && (now - entry.cloudCheckedAt < CLOUD_MISS_COOLDOWN_MS);
           if (entry.expiry <= staleEdge || (needsOneTimeNullClean && !entry.location && !hasRecentCloudCheck)) {
             toDelete.push(entry.username);
-          } else if (entry.expiry > now && dataMap.size < MEMORY_CACHE_LIMIT && entry.username) {
+          } else if (entry.expiry > now && dataMap.size < MEMORY_CACHE_LIMIT && entry.username && dataMap.get(entry.username)?.location === undefined) {
             // Pre-warm RAM cache on startup while preserving any passive metadata already captured
             const existing = dataMap.get(entry.username);
             dataMap.set(entry.username, {
@@ -487,7 +488,7 @@ async function fetchLocation(screenName, cacheOnly = false) {
       twitterPending.push({ screenName: userKey, resolve, reject });
       drainTwitter();
     }).then(result => {
-      if (!result?.location || !getCountryFlag(result.location)) {
+      if (!result?.offscreen && (!result?.location || !getCountryFlag(result.location))) {
         negativeMap.set(userKey, Date.now() + (result?.isRateLimited ? 120_000 : MISS_TTL));
       }
       flightMap.delete(userKey);
@@ -509,7 +510,7 @@ async function fetchLocation(screenName, cacheOnly = false) {
       cloudBatchTimer = setTimeout(() => { cloudBatchTimer = null; drainCloud(); }, delay);
     }
   }).then(result => {
-    if (!result?.location || !getCountryFlag(result.location)) {
+    if (!result?.offscreen && (!result?.location || !getCountryFlag(result.location))) {
       negativeMap.set(userKey, Date.now() + (result?.isRateLimited ? 120_000 : MISS_TTL));
     }
     flightMap.delete(userKey);
@@ -646,15 +647,30 @@ async function drainCloud() {
   }
 }
 
+// Margins are wider than the visibility observer's, so a post it reports always counts as on screen
+function isOnScreen(screenName) {
+  return [...document.querySelectorAll(`[data-tf-handle="${screenName}" i]`)].some(el => {
+    const r = el.getBoundingClientRect();
+    return r.bottom > -100 && r.top < window.innerHeight + 250;
+  });
+}
+
+let twitterRetryTimer = null;
 async function drainTwitter() {
   if (twitterBusy || twitterPending.length === 0 || gone()) return;
   const now = Math.floor(Date.now() / 1000);
   if (rateLimitUntil > now) {
-    setTimeout(drainTwitter, Math.min((rateLimitUntil - now) * 1000, 30_000));
+    twitterRetryTimer ??= setTimeout(() => { twitterRetryTimer = null; drainTwitter(); }, Math.min((rateLimitUntil - now) * 1000, 30_000));
     return;
   }
   twitterBusy = true;
-  const batch = twitterPending.splice(0, TWITTER_PARALLEL);
+  // Newest first, and skip posts already scrolled past: X only allows a limited number of lookups
+  const batch = [];
+  while (twitterPending.length > 0 && batch.length < TWITTER_PARALLEL) {
+    const req = twitterPending.pop();
+    if (isOnScreen(req.screenName)) batch.push(req);
+    else req.resolve({ location: null, verified: false, offscreen: true });
+  }
   if (batch.length === 0) { twitterBusy = false; return; }
 
   const fetchOne = (req) => new Promise(done => {
@@ -753,6 +769,8 @@ function findHandleLink(container) {
 
 // Element wrapping both the display name and the @handle
 function getNameWrap(container) {
+  // The name row is tracked on its own too; use it as-is so the duplicate-flag check sees the post's flag
+  if (container.matches('[data-testid="User-Name"]')) return container;
   const legacy = container.querySelector('[data-testid="User-Name"]');
   if (legacy) return legacy;
   return findHandleLink(container)?.link.parentElement?.parentElement || null;
@@ -880,6 +898,7 @@ function checkIsOwnPost(container, screenName) {
 }
 
 async function processNode(container, screenName) {
+  if (!enabled) return;
   const currentHandle = container.dataset.tfHandle;
   if (currentHandle && currentHandle !== screenName) {
     // DOM Node Recycled! Clean up previous state to prevent visual leaks
@@ -902,6 +921,12 @@ async function processNode(container, screenName) {
     
     // Ensure the node hasn't been recycled while fetch was in-flight
     if (container.dataset.tfHandle !== screenName) return;
+
+    if (data?.offscreen) { retrack(container); return; }
+    if (data?.isRateLimited) {
+      const wait = Math.max(RATE_LIMIT_RETRY_MS, rateLimitUntil * 1000 - Date.now());
+      setTimeout(() => { if (container.dataset.tfDone === 'miss') retrack(container); }, wait);
+    }
 
     const loc  = data?.location;
     const ver  = data?.verified ?? false;
@@ -979,6 +1004,9 @@ async function processNode(container, screenName) {
 
     if (!emoji && !isPro) { container.dataset.tfDone = 'miss'; return; }
 
+    const nameWrap = getNameWrap(container);
+    if (!nameWrap || nameWrap.querySelector('.tf-flag')) { container.dataset.tfDone = '1'; return; }
+
     // Track country for dashboard
     if (emoji) {
       try {
@@ -986,9 +1014,6 @@ async function processNode(container, screenName) {
         if (cName) spotCountry(cName, COUNTRY_FLAGS[cName]);
       } catch (_) {}
     }
-
-    const nameWrap = getNameWrap(container);
-    if (!nameWrap || nameWrap.querySelector('.tf-flag')) { container.dataset.tfDone = '1'; return; }
 
     // Highlight Pro Supporter username in gold
     if (isPro) {
@@ -1348,13 +1373,16 @@ function onVisible(entries) {
       // Schedule a lazy fetch — if the user scrolls past within LAZY_DELAY_MS, it's cancelled
       if (!lazyTimers.has(e.target)) {
         const el = e.target;
+        // Known users cost no request, so they skip the scroll debounce
+        const known = dataMap.get(findHandle(el)?.toLowerCase());
+        const delay = known?.location && known.expiry > Date.now() ? 0 : LAZY_DELAY_MS;
         const tid = setTimeout(() => {
           lazyTimers.delete(el);
           viewport.unobserve(el);
           watched.delete(el);
           const user = findHandle(el);
           if (user) processNode(el, user);
-        }, LAZY_DELAY_MS);
+        }, delay);
         lazyTimers.set(el, tid);
       }
     } else {
@@ -1370,6 +1398,50 @@ function trackElement(el) {
   el.dataset.tfWatch = '1';
   watched.add(el);
   viewport.observe(el);
+}
+
+// Forget every processed element so the next sweep handles it from scratch
+function resetTracked() {
+  document.querySelectorAll('.tf-flag').forEach(f => f.remove());
+  document.querySelectorAll('[data-location-hidden]').forEach(el => { delete el.dataset.locationHidden; });
+  document.querySelectorAll('[data-tf-watch]').forEach(el => {
+    delete el.dataset.tfWatch;
+    delete el.dataset.tfDone;
+    delete el.dataset.tfHandle;
+  });
+  viewport.disconnect();
+  watched = new WeakSet();
+}
+
+function setEnabled(on) {
+  if (on === enabled) return;
+  enabled = on;
+  resetTracked();
+  if (on) {
+    initialSweep();
+    watcherRef?.observe(document.body, { childList: true, subtree: true });
+  } else {
+    watcherRef?.disconnect();
+  }
+}
+
+// Queue an element again, e.g. after its lookup was skipped or rate limited
+function retrack(el) {
+  if (!enabled || !el.isConnected) return;
+  delete el.dataset.tfWatch;
+  delete el.dataset.tfDone;
+  trackElement(el);
+}
+
+function reevaluateProcessedNodes() {
+  if (!enabled) return;
+  document.querySelectorAll('[data-tf-handle]').forEach(el => {
+    const handle = el.dataset.tfHandle;
+    if (!handle) return;
+    unhidePost(el.closest('article'));
+    delete el.dataset.tfDone;
+    processNode(el, handle);
+  });
 }
 
 function initialSweep() {
@@ -1395,9 +1467,10 @@ function isLocationBlocked(loc) {
   if (!loc) return false;
   const lc = loc.trim().toLowerCase();
 
-  // 1. Direct country/keyword blocks
-  if (filteredRegions.length && filteredRegions.some(r => lc.includes(r))) {
-    return true;
+  // 1. Direct country blocks. Compare whole names: "oman" must not match "romania"
+  if (filteredRegions.length) {
+    const country = resolveCountryName(loc);
+    if (filteredRegions.some(r => r === lc || (country && resolveCountryName(r) === country))) return true;
   }
 
   // 2. Region / Continent blocks
@@ -1469,10 +1542,19 @@ async function boot() {
   } catch (_) {}
 
   // 2. Cache
-  await hydrate();
+  hydrate(); // runs in the background: lookups read the database directly until it is done
   fetchProUsers();
   setTimeout(maybeSyncProUserHandle, 2000);
-  if (!enabled) return;
+  if (!enabled) {
+    // Start up once the extension is switched on, without needing a page reload
+    const wake = (msg) => {
+      if (msg.type !== 'settingsUpdate' || !msg.settings?.extension_enabled) return;
+      chrome.runtime.onMessage.removeListener(wake);
+      boot();
+    };
+    chrome.runtime.onMessage.addListener(wake);
+    return;
+  }
 
   // 3. Styles
   if (!document.getElementById('tf-style')) {
@@ -1647,36 +1729,13 @@ async function boot() {
     }
   }, 500);
 
-  function reevaluateProcessedNodes() {
-    if (!enabled) return;
-    document.querySelectorAll('[data-tf-handle]').forEach(el => {
-      const handle = el.dataset.tfHandle;
-      if (!handle) return;
-      unhidePost(el.closest('article'));
-      delete el.dataset.tfDone;
-      processNode(el, handle);
-    });
-  }
-
   // 10. Chrome runtime messages
   chrome.runtime.onMessage.addListener((msg, _sender, respond) => {
     if (msg.type === 'extensionToggle') {
-      enabled = msg.enabled;
-      if (enabled) {
-        setTimeout(initialSweep, 500);
-        if (watcherRef) watcherRef.observe(document.body, { childList: true, subtree: true });
-      } else {
-        document.querySelectorAll('.tf-flag').forEach(f => f.remove());
-        document.querySelectorAll('[data-location-hidden]').forEach(el => {
-          delete el.dataset.locationHidden;
-        });
-        viewport.disconnect();
-        watched = new WeakSet();
-        if (watcherRef) watcherRef.disconnect();
-      }
+      setEnabled(msg.enabled);
     } else if (msg.type === 'settingsUpdate') {
       const s = msg.settings;
-      enabled      = s.extension_enabled ?? enabled;
+      setEnabled(s.extension_enabled ?? enabled);
       onlyVerified = s.verified_only_mode ?? onlyVerified;
       autoFilter   = s.auto_block_mode ?? autoFilter;
       discoveryOn  = s.passport_mode ?? discoveryOn;
@@ -1736,6 +1795,7 @@ async function boot() {
       dataMap.clear();
       negativeMap.clear();
       dbClear();
+      resetTracked();
       initialSweep();
     }
   });
@@ -4927,8 +4987,7 @@ function renderSettingsDetails() {
   };
 
   bindToggle('tfRowEnabled', 'tfToggleEnabled', 'extension_enabled', (val) => {
-    enabled = val;
-    reevaluateProcessedNodes();
+    setEnabled(val);
   });
 
   bindToggle('tfRowVerified', 'tfToggleVerified', 'verified_only_mode', (val) => {
@@ -5370,7 +5429,8 @@ function removeBlockedCountry(country) {
 }
 
 function saveBlockedCountries() {
-  disk.write({ blocked_countries: filteredRegions });
+  // The popup and dashboard compare against properly capitalised names
+  disk.write({ blocked_countries: filteredRegions.map(r => resolveCountryName(r) || r) });
   chrome.runtime.sendMessage({
     type: 'blockedCountriesUpdate',
     countries: filteredRegions
@@ -5634,8 +5694,8 @@ function initInPageSettings() {
   }, { passive: true });
 
   // Observer to inject nav item whenever Settings menu is rendered or navigation updates
-  const settingsObserver = new MutationObserver(() => {
-    updateSidebarCollapsedState();
+  // These checks force page layout, so run them at most every 250ms instead of on every change
+  const refreshNavigation = () => {
     injectFeedGeographyNavItem();
     injectFeedGeographyDrawerItem();
     if (window.location.pathname.startsWith('/settings')) {
@@ -5648,6 +5708,10 @@ function initInPageSettings() {
       const container = document.getElementById('tf-feed-geography-page-container');
       if (!container) renderFeedGeographyPage();
     }
+  };
+  let navTimer = null;
+  const settingsObserver = new MutationObserver(() => {
+    navTimer ??= setTimeout(() => { navTimer = null; refreshNavigation(); }, 250);
   });
   settingsObserver.observe(document.body, { childList: true, subtree: true });
 

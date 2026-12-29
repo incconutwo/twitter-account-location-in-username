@@ -587,7 +587,7 @@ function init() {
     const isEnabled = res[TOGGLE_KEY] !== undefined ? res[TOGGLE_KEY] : DEFAULT_ENABLED;
     updateToggle(isEnabled);
     
-    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY] : [];
+    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY].map(c => resolveCountryName(c) || c) : [];
     blockedRegions = Array.isArray(res[BLOCKED_REGIONS_KEY]) ? res[BLOCKED_REGIONS_KEY] : [];
     renderBlockedList();
     

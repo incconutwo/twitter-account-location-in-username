@@ -560,7 +560,7 @@ async function init() {
       applyAccentColor(res.x_accent_rgb);
     }
     stats = res[STATS_KEY] || stats;
-    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY] : [];
+    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY].map(c => resolveCountryName(c) || c) : [];
     blockedRegions = Array.isArray(res[BLOCKED_REGIONS_KEY]) ? res[BLOCKED_REGIONS_KEY] : [];
 
     // Listen for storage changes from popup or in-page settings
@@ -572,7 +572,7 @@ async function init() {
             applyAccentColor(changes.x_accent_rgb.newValue);
           }
           if (changes[BLOCKED_COUNTRIES_KEY]) {
-            blockedCountries = changes[BLOCKED_COUNTRIES_KEY].newValue || [];
+            blockedCountries = (changes[BLOCKED_COUNTRIES_KEY].newValue || []).map(c => resolveCountryName(c) || c);
             updated = true;
           }
           if (changes[BLOCKED_REGIONS_KEY]) {

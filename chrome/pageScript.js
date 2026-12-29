@@ -355,14 +355,12 @@
       if (reqHeaders) captureHeaders(reqHeaders);
       
       // SNOOP: Intercept the response to find users
+      // Never re-send on failure: this also carries posts, likes and follows
+      const response = await originalFetch.apply(this, args);
       try {
-        const response = await originalFetch.apply(this, args);
-        const clone = response.clone();
-        clone.json().then(data => broadcastPassiveData(data)).catch(() => {});
-        return response;
-      } catch(e) {
-        return originalFetch.apply(this, args);
-      }
+        response.clone().json().then(data => broadcastPassiveData(data)).catch(() => {});
+      } catch (_) {}
+      return response;
     }
     return originalFetch.apply(this, args);
   };
@@ -374,10 +372,11 @@
     this.addEventListener('load', () => {
       const reqUrl = toUrlString(this._url);
       if ((GRAPHQL_URL_RE.test(reqUrl) || reqUrl.includes('/1.1/')) && (!this.responseType || this.responseType === 'text') && this.responseText) {
-        try {
-          const data = JSON.parse(this.responseText);
-          broadcastPassiveData(data);
-        } catch(e) {}
+        // Parsing large timelines here would hold up X's own handling of the response
+        const text = this.responseText;
+        window.requestIdleCallback(() => {
+          try { broadcastPassiveData(JSON.parse(text)); } catch(e) {}
+        });
       }
     });
     return originalXHROpen.apply(this, [method, url, ...rest]);
