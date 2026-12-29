@@ -378,6 +378,40 @@ const COUNTRY_NAMES_LOWER = new Map(
   Object.keys(COUNTRY_FLAGS).map(k => [k.toLowerCase(), k])
 );
 
+const REGIONAL_INDICATOR_OFFSET = 127397;
+function getIsoCodeFromEmoji(emoji) {
+  if (!emoji) return null;
+  if (["🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🏴󠁧󠁢󠁷󠁬󠁳󠁿"].includes(emoji)) return "GB";
+  const chars = Array.from(emoji);
+  if (chars.length !== 2) return null;
+  const c1 = chars[0].codePointAt(0) - REGIONAL_INDICATOR_OFFSET;
+  const c2 = chars[1].codePointAt(0) - REGIONAL_INDICATOR_OFFSET;
+  if (c1 < 65 || c1 > 90 || c2 < 65 || c2 > 90) return null;
+  return String.fromCharCode(c1) + String.fromCharCode(c2);
+}
+
+// Maps ISO 2-letter codes to their primary canonical English country name & flag
+// Primary names appear first in COUNTRY_FLAGS, so the first match per ISO is canonical.
+const ISO_TO_CANONICAL = {};
+for (const [name, flag] of Object.entries(COUNTRY_FLAGS)) {
+  const iso = getIsoCodeFromEmoji(flag);
+  if (iso && !ISO_TO_CANONICAL[iso]) {
+    ISO_TO_CANONICAL[iso] = { name, flag };
+  }
+}
+
+// Maps any country name, alias, shorthand, or native name to its official canonical name
+function getCanonicalCountryName(name) {
+  if (!name) return name;
+  const flag = COUNTRY_FLAGS[name];
+  if (!flag) return name;
+  const iso = getIsoCodeFromEmoji(flag);
+  if (iso && ISO_TO_CANONICAL[iso]) {
+    return ISO_TO_CANONICAL[iso].name;
+  }
+  return name;
+}
+
 // Pre-sorted by length (longest first) for substring matching
 const SORTED_COUNTRIES = Object.keys(COUNTRY_FLAGS)
   .sort((a, b) => b.length - a.length)
@@ -519,6 +553,11 @@ function resolveCountryName(location) {
         }
       }
     }
+  }
+
+  // Canonicalize to official English country name (e.g. "USA" -> "United States")
+  if (result) {
+    result = getCanonicalCountryName(result);
   }
   
   if (_nameCache.size >= _CACHE_MAX) _nameCache.delete(_nameCache.keys().next().value);
@@ -847,5 +886,267 @@ function getLocalHour(ianaTimezone) {
   } catch (e) {
     return null;
   }
+}
+
+// ─────────────────────────────────────────────────────────────
+//  World Regions & Continents Division System
+// ─────────────────────────────────────────────────────────────
+
+const WORLD_REGIONS_RAW = {
+  // AFRICA
+  africa_all: {
+    id: 'africa_all',
+    name: 'Africa (Entire Continent)',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['africa'],
+    subregions: ['africa_north', 'africa_west', 'africa_east', 'africa_central', 'africa_south']
+  },
+  africa_north: {
+    id: 'africa_north',
+    name: 'Northern Africa',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['north africa', 'northern africa'],
+    countries: ['Algeria', 'Egypt', 'Libya', 'Morocco', 'Sudan', 'Tunisia', 'Western Sahara']
+  },
+  africa_sub_saharan: {
+    id: 'africa_sub_saharan',
+    name: 'Sub-Saharan Africa',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['sub-saharan africa', 'subsaharan africa'],
+    subregions: ['africa_west', 'africa_east', 'africa_central', 'africa_south']
+  },
+  africa_west: {
+    id: 'africa_west',
+    name: 'Western Africa',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['west africa', 'western africa'],
+    countries: ['Benin', 'Burkina Faso', 'Cape Verde', 'Ivory Coast', 'Gambia', 'Ghana', 'Guinea', 'Guinea-Bissau', 'Liberia', 'Mali', 'Mauritania', 'Niger', 'Nigeria', 'Senegal', 'Sierra Leone', 'Togo']
+  },
+  africa_east: {
+    id: 'africa_east',
+    name: 'Eastern Africa',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['east africa', 'eastern africa'],
+    countries: ['Burundi', 'Comoros', 'Djibouti', 'Eritrea', 'Ethiopia', 'Kenya', 'Madagascar', 'Malawi', 'Mauritius', 'Mozambique', 'Rwanda', 'Seychelles', 'Somalia', 'South Sudan', 'Tanzania', 'Uganda', 'Zambia', 'Zimbabwe']
+  },
+  africa_central: {
+    id: 'africa_central',
+    name: 'Central Africa',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['central africa', 'middle africa'],
+    countries: ['Angola', 'Cameroon', 'Central African Republic', 'Chad', 'Congo', 'DR Congo', 'Equatorial Guinea', 'Gabon', 'Sao Tome and Principe']
+  },
+  africa_south: {
+    id: 'africa_south',
+    name: 'Southern Africa',
+    continent: 'Africa',
+    icon: '🌍',
+    aliases: ['southern africa'],
+    countries: ['Botswana', 'Eswatini', 'Lesotho', 'Namibia', 'South Africa']
+  },
+
+  // ASIA
+  asia_all: {
+    id: 'asia_all',
+    name: 'Asia (Entire Continent)',
+    continent: 'Asia',
+    icon: '🌏',
+    aliases: ['asia'],
+    subregions: ['asia_middle_east', 'asia_east', 'asia_south', 'asia_southeast', 'asia_central']
+  },
+  asia_middle_east: {
+    id: 'asia_middle_east',
+    name: 'Middle East / Western Asia',
+    continent: 'Asia',
+    icon: '🌍',
+    aliases: ['middle east', 'western asia', 'near east', 'gulf'],
+    countries: ['Bahrain', 'Cyprus', 'Iran', 'Iraq', 'Israel', 'Jordan', 'Kuwait', 'Lebanon', 'Oman', 'Palestine', 'Qatar', 'Saudi Arabia', 'Syria', 'Turkey', 'United Arab Emirates', 'Yemen']
+  },
+  asia_east: {
+    id: 'asia_east',
+    name: 'East Asia',
+    continent: 'Asia',
+    icon: '🌏',
+    aliases: ['east asia', 'eastern asia', 'far east'],
+    countries: ['China', 'Hong Kong', 'Japan', 'Macao', 'Mongolia', 'North Korea', 'South Korea', 'Taiwan']
+  },
+  asia_south: {
+    id: 'asia_south',
+    name: 'South Asia',
+    continent: 'Asia',
+    icon: '🌏',
+    aliases: ['south asia', 'southern asia', 'indian subcontinent'],
+    countries: ['Afghanistan', 'Bangladesh', 'Bhutan', 'India', 'Maldives', 'Nepal', 'Pakistan', 'Sri Lanka']
+  },
+  asia_southeast: {
+    id: 'asia_southeast',
+    name: 'Southeast Asia (ASEAN)',
+    continent: 'Asia',
+    icon: '🌏',
+    aliases: ['southeast asia', 'south-east asia', 'asean'],
+    countries: ['Brunei', 'Brunei Darussalam', 'Cambodia', 'Indonesia', 'Laos', 'Malaysia', 'Myanmar', 'Philippines', 'Singapore', 'Thailand', 'Timor-Leste', 'Vietnam']
+  },
+  asia_central: {
+    id: 'asia_central',
+    name: 'Central Asia',
+    continent: 'Asia',
+    icon: '🌏',
+    aliases: ['central asia'],
+    countries: ['Kazakhstan', 'Kyrgyzstan', 'Tajikistan', 'Turkmenistan', 'Uzbekistan']
+  },
+
+  // EUROPE
+  europe_all: {
+    id: 'europe_all',
+    name: 'Europe (Entire Continent)',
+    continent: 'Europe',
+    icon: '🌍',
+    aliases: ['europe', 'european union', 'eu'],
+    subregions: ['europe_west', 'europe_north', 'europe_south', 'europe_east']
+  },
+  europe_west: {
+    id: 'europe_west',
+    name: 'Western Europe',
+    continent: 'Europe',
+    icon: '🌍',
+    aliases: ['western europe', 'west europe'],
+    countries: ['Austria', 'Belgium', 'France', 'Germany', 'Ireland', 'Liechtenstein', 'Luxembourg', 'Monaco', 'Netherlands', 'Switzerland', 'United Kingdom', 'UK']
+  },
+  europe_north: {
+    id: 'europe_north',
+    name: 'Northern Europe / Nordics',
+    continent: 'Europe',
+    icon: '🌍',
+    aliases: ['northern europe', 'nordics', 'scandinavia'],
+    countries: ['Denmark', 'Estonia', 'Finland', 'Iceland', 'Latvia', 'Lithuania', 'Norway', 'Sweden']
+  },
+  europe_south: {
+    id: 'europe_south',
+    name: 'Southern Europe / Mediterranean',
+    continent: 'Europe',
+    icon: '🌍',
+    aliases: ['southern europe', 'south europe', 'mediterranean'],
+    countries: ['Albania', 'Andorra', 'Bosnia and Herzegovina', 'Croatia', 'Cyprus', 'Greece', 'Italy', 'Malta', 'Montenegro', 'North Macedonia', 'Portugal', 'San Marino', 'Serbia', 'Slovenia', 'Spain', 'Vatican City']
+  },
+  europe_east: {
+    id: 'europe_east',
+    name: 'Eastern Europe',
+    continent: 'Europe',
+    icon: '🌍',
+    aliases: ['eastern europe', 'east europe'],
+    countries: ['Belarus', 'Bulgaria', 'Czech Republic', 'Czechia', 'Hungary', 'Moldova', 'Poland', 'Romania', 'Russia', 'Slovakia', 'Ukraine']
+  },
+
+  // AMERICAS
+  americas_all: {
+    id: 'americas_all',
+    name: 'Americas (Entire Continent)',
+    continent: 'Americas',
+    icon: '🌎',
+    aliases: ['americas', 'the americas'],
+    subregions: ['americas_north', 'americas_central', 'americas_caribbean', 'americas_south']
+  },
+  americas_north: {
+    id: 'americas_north',
+    name: 'North America',
+    continent: 'Americas',
+    icon: '🌎',
+    aliases: ['north america', 'northern america'],
+    countries: ['Canada', 'United States', 'USA', 'Mexico', 'Bermuda', 'Greenland']
+  },
+  americas_latin: {
+    id: 'americas_latin',
+    name: 'Latin America & Caribbean',
+    continent: 'Americas',
+    icon: '🌎',
+    aliases: ['latin america', 'latam'],
+    subregions: ['americas_central', 'americas_caribbean', 'americas_south'],
+    extraCountries: ['Mexico']
+  },
+  americas_central: {
+    id: 'americas_central',
+    name: 'Central America',
+    continent: 'Americas',
+    icon: '🌎',
+    aliases: ['central america'],
+    countries: ['Belize', 'Costa Rica', 'El Salvador', 'Guatemala', 'Honduras', 'Nicaragua', 'Panama']
+  },
+  americas_south: {
+    id: 'americas_south',
+    name: 'South America',
+    continent: 'Americas',
+    icon: '🌎',
+    aliases: ['south america'],
+    countries: ['Argentina', 'Bolivia', 'Brazil', 'Chile', 'Colombia', 'Ecuador', 'Guyana', 'Paraguay', 'Peru', 'Suriname', 'Uruguay', 'Venezuela']
+  },
+  americas_caribbean: {
+    id: 'americas_caribbean',
+    name: 'Caribbean',
+    continent: 'Americas',
+    icon: '🌎',
+    aliases: ['caribbean', 'west indies'],
+    countries: ['Antigua and Barbuda', 'Bahamas', 'Barbados', 'Cuba', 'Dominica', 'Dominican Republic', 'Grenada', 'Haiti', 'Jamaica', 'Saint Kitts and Nevis', 'Saint Lucia', 'Saint Vincent and the Grenadines', 'Trinidad and Tobago', 'Puerto Rico', 'Aruba', 'Cayman Islands']
+  },
+
+  // OCEANIA
+  oceania_all: {
+    id: 'oceania_all',
+    name: 'Oceania (Entire Region)',
+    continent: 'Oceania',
+    icon: '🌏',
+    aliases: ['oceania'],
+    subregions: ['oceania_aus_nz', 'oceania_islands']
+  },
+  oceania_aus_nz: {
+    id: 'oceania_aus_nz',
+    name: 'Australia & New Zealand',
+    continent: 'Oceania',
+    icon: '🌏',
+    aliases: ['australasia', 'australia and new zealand'],
+    countries: ['Australia', 'New Zealand']
+  },
+  oceania_islands: {
+    id: 'oceania_islands',
+    name: 'Pacific Islands (Melanesia, Micronesia, Polynesia)',
+    continent: 'Oceania',
+    icon: '🌏',
+    aliases: ['pacific islands', 'polynesia', 'melanesia', 'micronesia'],
+    countries: ['Fiji', 'Kiribati', 'Marshall Islands', 'Micronesia', 'Nauru', 'Palau', 'Papua New Guinea', 'Samoa', 'Solomon Islands', 'Tonga', 'Tuvalu', 'Vanuatu', 'American Samoa', 'Cook Islands', 'French Polynesia', 'Guam', 'New Caledonia']
+  }
+};
+
+const WORLD_REGIONS = {};
+for (const [id, raw] of Object.entries(WORLD_REGIONS_RAW)) {
+  const set = new Set((raw.countries || []).map(c => c.toLowerCase()));
+  if (raw.extraCountries) raw.extraCountries.forEach(c => set.add(c.toLowerCase()));
+  if (raw.subregions) {
+    for (const subId of raw.subregions) {
+      const sub = WORLD_REGIONS_RAW[subId];
+      if (sub && sub.countries) {
+        sub.countries.forEach(c => set.add(c.toLowerCase()));
+      }
+      if (sub && sub.extraCountries) {
+        sub.extraCountries.forEach(c => set.add(c.toLowerCase()));
+      }
+    }
+  }
+  const countryList = Array.from(set);
+  const sample = countryList.slice(0, 4).map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(', ') + (countryList.length > 4 ? '...' : '');
+  WORLD_REGIONS[id] = {
+    id: raw.id,
+    name: raw.name,
+    continent: raw.continent,
+    icon: raw.icon,
+    aliases: raw.aliases.map(a => a.toLowerCase()),
+    countrySet: set,
+    countryCount: set.size,
+    sampleCountries: sample
+  };
 }
 

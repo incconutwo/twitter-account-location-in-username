@@ -3,284 +3,334 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Feed Geography Dashboard</title>
+  <title>Feed Geography / X Analytics</title>
   <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-  <!-- Header -->
-  <header class="dashboard-header">
-    <div class="header-content">
-      <div class="header-left">
-        <span class="header-icon">
-          <svg width="42" height="42" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Top 𝕏 Analytics Sticky Header -->
+  <header class="x-top-header">
+    <div class="x-header-inner">
+      <div class="x-header-brand">
+        <a href="https://x.com/home" class="x-logo-link" title="Feed Geography" aria-label="Feed Geography">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <circle cx="12" cy="12" r="10" fill="#1d9bf0" fill-opacity="0.15" stroke="#1d9bf0" stroke-width="1.75"/>
             <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="#00ba7c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-        </span>
-        <div class="header-text">
-          <h1>Feed Geography</h1>
-          <p class="header-subtitle">Your Twitter Timeline Around the World</p>
+        </a>
+        <div class="x-brand-divider"></div>
+        <div class="x-header-title-wrap">
+          <h1 class="x-header-title">Feed Geography</h1>
+          <span class="x-header-badge">Timeline Analytics</span>
         </div>
       </div>
-      <div class="header-stats">
-        <div class="header-stat">
-          <span class="header-stat-value" id="totalUsers">0</span>
-          <span class="header-stat-label">Users Scanned</span>
-        </div>
-        <div class="header-stat">
-          <div class="countries-stat-top" style="display: flex; align-items: center; gap: 8px;">
-            <span class="header-stat-value" id="totalCountries"><span id="totalCountriesCount">0</span><span class="stat-total">/195</span></span>
-            <div class="header-progress-bar" style="width: 80px; height: 6px; background: var(--bg-primary); border-radius: 3px; overflow: hidden; margin-top: 4px;">
-              <div class="header-progress-fill" id="goalProgressFill" style="height: 100%; background: linear-gradient(90deg, var(--accent-primary), #00ba7c); border-radius: 3px; width: 0%; transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);"></div>
-            </div>
-            <span class="goal-percentage" id="goalPercentage" style="font-size: 14px; font-weight: 700; color: var(--accent-primary); margin-top: 4px;">0%</span>
-          </div>
-          <span class="header-stat-label">Countries Discovered</span>
-        </div>
-        <div class="header-stat" style="display: flex; flex-direction: row; align-items: center; gap: 10px;">
-           <a href="https://ko-fi.com/incconutwo?ref=dashboard_header" target="_blank" class="kofi-header-btn">
-             <svg width="16" height="16" viewBox="0 0 24 24" fill="#ff5e5b" xmlns="http://www.w3.org/2000/svg"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
-             Support on Ko-fi
-           </a>
-           <button id="shareBtn" class="share-btn">
-             Share on 
-             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-           </button>
-        </div>
+
+      <div class="x-header-actions">
+        <a href="https://ko-fi.com/incconutwo?ref=dashboard_header" target="_blank" class="x-btn-kofi-header">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="#ff5e5b" xmlns="http://www.w3.org/2000/svg"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
+          <span>Support</span>
+        </a>
+        <button id="shareBtn" class="x-btn-post" title="Share timeline analytics on X">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+          </svg>
+          <span>Share</span>
+        </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Content -->
-  <main class="dashboard-main">
-    <!-- World Map Section -->
-    <section class="map-section">
-      <div class="map-container" id="mapContainer">
-        <!-- SVG Map will be loaded here -->
-        <div class="map-loading" id="mapLoading">
-          <div class="loading-spinner"></div>
-          <span>Loading map...</span>
+  <!-- Main 2-Column Wide Analytics Canvas -->
+  <main class="x-analytics-layout">
+    <!-- Left Primary Column (Wide Map & Analytics) -->
+    <div class="x-primary-column">
+      <!-- Metric Cards Row -->
+      <div class="x-metrics-deck">
+        <div class="x-card x-metric-card">
+          <span class="x-metric-label">Accounts Analyzed</span>
+          <div class="x-metric-val-wrap">
+            <span class="x-metric-value" id="totalUsers">0</span>
+            <span class="x-metric-sub">accounts</span>
+          </div>
+        </div>
+
+        <div class="x-card x-metric-card x-metric-merged-card">
+          <div class="x-card-top-row">
+            <span class="x-metric-label">Locations Reached</span>
+            <span class="x-metric-badge" id="goalPercentage">0%</span>
+          </div>
+          <div class="x-metric-val-wrap">
+            <span class="x-metric-value" id="totalCountries"><span id="totalCountriesCount">0</span><span class="x-denom">/195</span></span>
+          </div>
+          <div class="x-progress-track">
+            <div class="x-progress-fill" id="goalProgressFill"></div>
+          </div>
+        </div>
+
+        <div class="x-card x-metric-card">
+          <span class="x-metric-label">Top Location</span>
+          <div class="x-metric-val-wrap x-top-val-wrap">
+            <span class="x-top-flag" id="topCountryFlag"></span>
+            <span class="x-metric-value x-top-name" id="topCountryName">-</span>
+          </div>
+          <span class="x-metric-sub" id="topCountryCount"></span>
         </div>
       </div>
-      
-      <!-- Map Tooltip -->
-      <div class="map-tooltip" id="mapTooltip" hidden>
-        <div class="tooltip-content">
-          <span class="tooltip-flag" id="tooltipFlag"></span>
-          <span class="tooltip-country" id="tooltipCountry"></span>
-          <span class="tooltip-count" id="tooltipCount"></span>
+
+      <!-- Hero Wide Map Card -->
+      <div class="x-card x-map-card">
+        <div class="x-card-header x-map-header">
+          <div class="x-map-title-group">
+            <h2 class="x-card-title">Timeline Geography Map</h2>
+            <span class="x-card-subtitle">Density of accounts appearing across your timeline</span>
+          </div>
         </div>
-      </div>
-      
-      <!-- Heat Map Legend -->
-      <div class="map-legend">
-        <div class="legend-colors">
-          <span class="legend-label">Fewer users</span>
+
+        <div class="x-map-canvas-container" id="mapContainer">
+          <div class="map-loading" id="mapLoading">
+            <div class="loading-spinner"></div>
+            <span>Loading timeline geography...</span>
+          </div>
+        </div>
+
+        <!-- Tooltip -->
+        <div class="map-tooltip" id="mapTooltip" hidden>
+          <div class="tooltip-content">
+            <span class="tooltip-flag" id="tooltipFlag"></span>
+            <span class="tooltip-country" id="tooltipCountry"></span>
+            <span class="tooltip-count" id="tooltipCount"></span>
+          </div>
+        </div>
+
+        <!-- Floating Legend Pill -->
+        <div class="x-map-legend-pill">
+          <span class="legend-label">Fewer</span>
           <div class="legend-gradient"></div>
-          <span class="legend-label">More users</span>
+          <span class="legend-label">More</span>
+          <span class="legend-sep">•</span>
+          <span class="legend-hint">Hover over regions to inspect counts</span>
         </div>
-        <p class="legend-hint">Hover over colored countries to see user counts</p>
-      </div>
-    </section>
-
-    <!-- Sidebar: Top Countries -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="sidebar-title-group">
-          <h2>Top Countries</h2>
-          <span class="sidebar-subtitle">on your feed</span>
-        </div>
-        <button id="resetBtn" class="reset-btn" title="Clear all spotted locations">Reset Data</button>
       </div>
 
-      
-      <div class="country-list" id="countryList">
-        <!-- Countries will be populated by JS -->
-      </div>
-      
-      <!-- Empty State -->
-      <div class="empty-state" id="emptyState" hidden>
-        <div class="empty-icon">
-          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="3" y="4" width="18" height="16" rx="3" fill="#1d9bf0" fill-opacity="0.12" stroke="#536471" stroke-width="1.5"/>
-            <path d="M3 13h5l2 3h4l2-3h5" stroke="#1d9bf0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Privacy & Local Security Callout -->
+      <div class="x-card x-privacy-card">
+        <div class="x-privacy-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00ba7c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
           </svg>
         </div>
-        <h3>No data yet</h3>
-        <p>Browse your Twitter feed to start tracking countries.</p>
+        <div class="x-privacy-text">
+          <strong>Timeline Privacy & Data Processing</strong>
+          <span>Location estimates are derived locally from public profile information of accounts in your timeline. Your browsing data remains on your device and is never tracked, stored externally, or shared.</span>
+        </div>
       </div>
+    </div>
+
+    <!-- Right Sidebar Column (Search & Top Countries) -->
+    <aside class="x-sidebar-column">
+      <!-- Search Input Pill -->
+      <div class="x-search-box">
+        <div class="x-search-icon">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
+            <path d="M10.25 3.75c-3.59 0-6.5 2.91-6.5 6.5s2.91 6.5 6.5 6.5c1.795 0 3.419-.726 4.596-1.904 1.178-1.177 1.904-2.801 1.904-4.596 0-3.59-2.91-6.5-6.5-6.5zm-8.5 6.5c0-4.694 3.806-8.5 8.5-8.5s8.5 3.806 8.5 8.5c0 1.986-.682 3.815-1.824 5.262l4.781 4.781-1.414 1.414-4.781-4.781c-1.447 1.142-3.276 1.824-5.262 1.824-4.694 0-8.5-3.806-8.5-8.5z"></path>
+          </svg>
+        </div>
+        <input type="text" id="countrySearchInput" class="x-search-input" placeholder="Search locations..." aria-label="Search locations">
+      </div>
+
+      <!-- Top Countries Card -->
+      <div class="x-card x-countries-card" id="rightSidebarList">
+        <div class="x-card-header">
+          <div class="x-card-title-group">
+            <h2 class="x-card-title">Top Locations</h2>
+            <span class="x-card-subtitle">Ranked by timeline appearances</span>
+          </div>
+          <button id="resetBtn" class="x-reset-btn" title="Reset timeline analytics">Reset Data</button>
+        </div>
+
+        <div class="country-list" id="countryList">
+          <!-- Populated by JS -->
+        </div>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <div class="x-empty-icon">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#536471" stroke-width="1.5">
+              <rect x="3" y="4" width="18" height="16" rx="3"/>
+              <path d="M3 13h5l2 3h4l2-3h5"/>
+            </svg>
+          </div>
+          <h3>No timeline data yet</h3>
+          <p>Browse your timeline to populate geographic analytics automatically.</p>
+        </div>
+      </div>
+
+      <!-- Ko-fi Promo Card -->
+      <div class="x-card x-kofi-card">
+        <div class="x-kofi-header">
+          <div class="x-kofi-avatar">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="#ff5e5b"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
+          </div>
+          <div>
+            <h3 class="x-card-title" style="font-size: 16px;">Support Independence</h3>
+            <p class="x-card-subtitle">Keep this tool 100% free, private, and ad-free.</p>
+          </div>
+        </div>
+        <a href="https://ko-fi.com/incconutwo?ref=dashboard_sidebar" target="_blank" class="x-btn-primary x-btn-kofi-full">
+          Support on Ko-fi
+        </a>
+      </div>
+
+      <!-- Footer Navigation Links -->
+      <footer class="x-footer-nav">
+        <a href="https://github.com/incconutwo/twitter-account-location-in-username" target="_blank">GitHub</a>
+        <a href="https://chromewebstore.google.com/detail/xtwitter-country-flags-bl/dgodabjkaifjlhpcapiohikkklnailla/reviews" target="_blank">Review</a>
+        <a href="https://ko-fi.com/incconutwo" target="_blank">Ko-fi</a>
+        <a href="https://x.com/settings" target="_blank">Settings</a>
+        <span>© 2026 Feed Geography</span>
+      </footer>
     </aside>
   </main>
 
-  <!-- Footer -->
-  <footer class="dashboard-footer">
-    <p>Data collected locally • <a href="https://ko-fi.com/incconutwo?ref=dashboard_footer" target="_blank" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#ff5e5b"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg> Support on Ko-fi</a> • <a href="https://github.com/incconutwo/twitter-account-location-in-username" target="_blank" style="display:inline-flex;align-items:center;gap:4px;vertical-align:middle;"><svg width="14" height="14" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> Star on GitHub</a></p>
-  </footer>
-
-  <!-- Reset Confirmation Modal -->
+  <!-- Reset Confirmation Modal (Native X Dialog) -->
   <div id="resetModal" class="modal-overlay" hidden>
     <div class="modal-backdrop"></div>
-    <div class="modal-content">
-      <div class="modal-header">
-        <div class="modal-icon">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" fill="#f4212e" fill-opacity="0.15" stroke="#f4212e" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-            <line x1="12" y1="9" x2="12" y2="13" stroke="#f4212e" stroke-width="2" stroke-linecap="round"/>
-            <circle cx="12" cy="17" r="1" fill="#f4212e"/>
-          </svg>
-        </div>
-        <h2>Reset All Data?</h2>
+    <div class="x-dialog-container" role="dialog" aria-modal="true" aria-labelledby="resetDialogTitle">
+      <div class="x-dialog-header">
+        <h2 id="resetDialogTitle" class="x-dialog-title">Reset Timeline Analytics?</h2>
       </div>
-      <div class="modal-body">
-        <p>This will permanently clear all your spotted locations, scanned counts, and map data. This action cannot be undone.</p>
+      <div class="x-dialog-body">
+        <p class="x-dialog-text">This will permanently clear all location metrics, account counts, and geographic map data. This action cannot be undone.</p>
       </div>
-      <div class="modal-footer">
-        <button id="cancelReset" class="btn-secondary">Cancel</button>
-        <button id="confirmReset" class="btn-danger">Clear Everything</button>
+      <div class="x-dialog-footer">
+        <button id="confirmReset" class="x-btn-danger">Reset All</button>
+        <button id="cancelReset" class="x-btn-secondary">Cancel</button>
       </div>
     </div>
   </div>
 
-  <!-- Changelog Modal (First Time on Update) -->
+  <!-- Changelog Modal (Native X Dialog) -->
   <div id="changelogModal" class="modal-overlay" hidden>
     <div class="modal-backdrop"></div>
-    <div class="modal-content changelog-modal-content">
-      <div class="modal-header">
-        <div class="modal-icon">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="12" cy="12" r="10" fill="#1d9bf0" fill-opacity="0.15" stroke="#1d9bf0" stroke-width="1.75"/>
-            <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" stroke="#00ba7c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+    <div class="x-dialog-container changelog-dialog" role="dialog" aria-modal="true">
+      <div class="x-dialog-header x-sticky-dialog-header">
+        <div class="x-dialog-header-left">
+          <button id="closeChangelog" class="x-dialog-close-btn" aria-label="Close">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M10.59 12L4.54 5.96l1.42-1.42L12 10.59l6.04-6.05 1.42 1.42L13.41 12l6.05 6.04-1.42 1.42L12 13.41l-6.04 6.05-1.42-1.42L10.59 12z"></path>
+            </svg>
+          </button>
+          <h2 class="x-dialog-title">What's New in v1.2.2</h2>
         </div>
-        <h2>Update: Location Flag & Blocker (v1.2.2)</h2>
       </div>
-      <div class="modal-body changelog-body">
-        <!-- Founder Note -->
-        <div class="founder-note-card">
-          <div class="founder-note-title" style="display:flex;align-items:center;gap:8px;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <rect x="2" y="4" width="20" height="16" rx="3" fill="#1d9bf0" fill-opacity="0.15" stroke="#1d9bf0" stroke-width="1.75"/>
-              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" stroke="#1d9bf0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      <div class="x-dialog-body changelog-dialog-body">
+        <!-- Founder Note Card -->
+        <div class="x-founder-card">
+          <div class="x-founder-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="4" width="20" height="16" rx="3"/>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
             </svg>
-            A Quick Note from the Creator
+            <span>A Note from the Creator</span>
           </div>
-          <p>
-            Over the past few weeks, our community has grown past <strong>15,000+ active users with a 4.98 rating</strong>. Thank you so much for your feedback and support on Chrome and Firefox!
-          </p>
-          <p>
-            Maintaining this extension takes continuous engineering time; adapting to X’s API changes, running our Cloudflare database for instant lookups, and keeping your feed fast and private. While most extensions in this space sell out, inject ads, or lock basic features behind a paywall, <strong>I will never do that.</strong>
-          </p>
-          <p class="founder-note-highlight" style="display:flex;align-items:flex-start;gap:10px;">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;margin-top:2px;" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="#00ba7c" fill-opacity="0.18" stroke="#00ba7c" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="m9 12 2 2 4-4" stroke="#00ba7c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <span><strong>My commitment to you:</strong> All existing features (country flags, local time, basic country blocking, and timeline detection) will remain <strong>100% FREE forever</strong>.</span>
-          </p>
-          <p>
-            To keep this project independent and fund new power-user features, I will be introducing an optional <strong>Supporter / Pro tier</strong> in an upcoming update. If this extension brings you value, even a small <strong>$5 coffee on Ko-fi</strong> helps tremendously; and <strong>anyone who supports on Ko-fi automatically gets Lifetime Pro status!</strong> Thank you so much to anyone that will support me and the project!
+          <p class="x-founder-text">
+            First, <strong>I'm really sorry for the long delay</strong>—studies kept me completely tied up. The extension is now <strong>back up and working again</strong> with X’s latest 2026 UI and API changes. Thank you so much for your patience!
           </p>
         </div>
 
-        <!-- Changelog Section -->
-        <div class="changelog-grid" id="changelogItemsGrid">
-          <div class="changelog-item">
-            <span class="changelog-emoji">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="#f59e0b" fill-opacity="0.16" stroke="#f59e0b" stroke-width="1.75" stroke-linejoin="round"/>
-                <path d="M12 8v4m0 4h.01" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/>
+        <!-- Features Grid -->
+        <div class="x-features-grid" id="changelogItemsGrid">
+          <div class="x-feature-card">
+            <div class="x-feature-icon" style="color: #1d9bf0;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c0 .66.26 1.3.73 1.77.47.47 1.11.73 1.77.73H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
               </svg>
-            </span>
-            <div class="changelog-text">
+            </div>
+            <div class="x-feature-content">
+              <strong>Native Settings Directly in X</strong>
+              <span>Manage flags, country blocking, and filter toggles right inside X’s own Settings UI—matching your theme and accent color.</span>
+            </div>
+          </div>
+
+          <div class="x-feature-card">
+            <div class="x-feature-icon" style="color: #8b5cf6;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+            </div>
+            <div class="x-feature-content">
+              <strong>2026 X UI & API Compatibility</strong>
+              <span>Supports X’s latest web client endpoints, auto-discovers and caches GraphQL query IDs, and prevents rate-limit spam.</span>
+            </div>
+          </div>
+
+          <div class="x-feature-card">
+            <div class="x-feature-icon" style="color: #f59e0b;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <path d="M12 8v4m0 4h.01"/>
+              </svg>
+            </div>
+            <div class="x-feature-content">
               <strong>Block Inaccurate Region (VPN)</strong>
-              New filter option in the popup to automatically hide or block accounts whose location is flagged by X as inaccurate, broad-region, or masked via VPN.
+              <span>Automatically hide or block accounts whose location is flagged by X as inaccurate, broad-region, or masked via VPN.</span>
             </div>
           </div>
 
-          <div class="changelog-item">
-            <span class="changelog-emoji">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" stroke="#00ba7c" stroke-width="1.75" stroke-linecap="round"/>
-                <circle cx="9" cy="7" r="4" fill="#00ba7c" fill-opacity="0.16" stroke="#00ba7c" stroke-width="1.75"/>
-                <path d="m16 11 2 2 4-4" stroke="#00ba7c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <div class="x-feature-card">
+            <div class="x-feature-icon" style="color: #00ba7c;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="m16 11 2 2 4-4"/>
               </svg>
-            </span>
-            <div class="changelog-text">
-              <strong>Bypass Followed Accounts (Most Requested!)</strong>
-              One of your most requested features by far! Enabled by default, accounts you actively follow are now protected and will never be hidden or auto-blocked, even if they match a blocked country.
+            </div>
+            <div class="x-feature-content">
+              <strong>Bypass Followed Accounts</strong>
+              <span>Accounts you actively follow are protected and will never be hidden or auto-blocked, even if they match a blocked country.</span>
             </div>
           </div>
 
-          <div class="changelog-item">
-            <span class="changelog-emoji">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" fill="#1d9bf0" fill-opacity="0.15" stroke="#1d9bf0" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-                <line x1="9" y1="3" x2="9" y2="18" stroke="#1d9bf0" stroke-width="1.75"/>
-                <line x1="15" y1="6" x2="15" y2="21" stroke="#1d9bf0" stroke-width="1.75"/>
+          <div class="x-feature-card">
+            <div class="x-feature-icon" style="color: #1d9bf0;">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/>
+                <line x1="9" y1="3" x2="9" y2="18"/>
+                <line x1="15" y1="6" x2="15" y2="21"/>
               </svg>
-            </span>
-            <div class="changelog-text">
-              <strong>One-Click Dashboard Blocking</strong>
-              Block or unblock countries directly from the "Top Countries" sidebar in the Feed Geography Dashboard, complete with live "Blocked" badges on the world map.
             </div>
-          </div>
-
-          <div class="changelog-item">
-            <span class="changelog-emoji">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <ellipse cx="12" cy="5" rx="9" ry="3" fill="#8b5cf6" fill-opacity="0.18" stroke="#8b5cf6" stroke-width="1.75"/>
-                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" stroke="#8b5cf6" stroke-width="1.75"/>
-                <path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3" stroke="#8b5cf6" stroke-width="1.75"/>
-              </svg>
-            </span>
-            <div class="changelog-text">
-              <strong>Self-Healing Country Database</strong>
-              Upgraded our Cloudflare consensus engine and local cache to automatically evict invalid bio strings and accurately resolve 195+ countries and official regions.
-            </div>
-          </div>
-
-          <div class="changelog-item">
-            <span class="changelog-emoji">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
-            <div class="changelog-text">
-              <strong>Anti-Rate-Limit & Instant Lookup Engine</strong>
-              Fixed a cache bug that skipped Cloudflare lookups on timelines, added smart request pacing to prevent X 429 rate limits, and added support for X’s latest GraphQL schema.
+            <div class="x-feature-content">
+              <strong>One-Click Timeline Blocking</strong>
+              <span>Block or unblock countries directly from the Top Countries sidebar, with instant active badges across your feed and map.</span>
             </div>
           </div>
         </div>
-        
-        <p class="changelog-outro">Thank you for helping keep this project independent and free for everyone!</p>
-
-        <div class="modal-footer changelog-footer" style="margin-top: 20px;">
-          <a href="https://ko-fi.com/incconutwo?ref=update_v122" target="_blank" class="kofi-btn-link" style="gap:8px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="#ff5e5b" xmlns="http://www.w3.org/2000/svg"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
-            Support on Ko-fi ($5 = Lifetime Pro)
-          </a>
-          <a href="https://chromewebstore.google.com/detail/xtwitter-country-flags-bl/dgodabjkaifjlhpcapiohikkklnailla/reviews?hl=en&authuser=0" target="_blank" class="review-btn-link" style="gap:8px;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="#fbbf24" xmlns="http://www.w3.org/2000/svg"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            Leave a review
-          </a>
-          <button id="closeChangelog" class="btn-secondary">Dismiss</button>
-        </div>
+      </div>
+      <div class="x-dialog-footer x-dialog-actions-row">
+        <a href="https://ko-fi.com/incconutwo?ref=update_v122" target="_blank" class="x-btn-primary kofi-btn-link">
+          Support on Ko-fi
+        </a>
+        <a href="https://chromewebstore.google.com/detail/xtwitter-country-flags-bl/dgodabjkaifjlhpcapiohikkklnailla/reviews" target="_blank" class="x-btn-secondary review-btn-link">
+          Leave a review
+        </a>
       </div>
     </div>
   </div>
 
-  <!-- Ko-fi iframe Modal -->
+  <!-- Ko-fi iframe Modal (Native X Dialog) -->
   <div id="kofi-modal-backdrop" class="kofi-modal-backdrop" aria-hidden="true">
     <div class="kofi-modal-card" role="dialog" aria-modal="true" aria-labelledby="kofi-modal-title">
       <header class="kofi-modal-header">
         <div class="kofi-modal-title-wrapper">
-          <span class="kofi-header-icon" style="display:inline-flex;align-items:center;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#ff5e5b" xmlns="http://www.w3.org/2000/svg"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
+          <span class="kofi-header-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#ff5e5b"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
           </span>
           <span id="kofi-modal-title" class="kofi-modal-title">Support on Ko-fi</span>
         </div>
         <button id="kofi-modal-close" class="kofi-modal-close-btn" aria-label="Close modal">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <path d="M10.59 12L4.54 5.96l1.42-1.42L12 10.59l6.04-6.05 1.42 1.42L13.41 12l6.05 6.04-1.42 1.42L12 13.41l-6.04 6.05-1.42-1.42L10.59 12z"></path>
+          </svg>
         </button>
       </header>
 

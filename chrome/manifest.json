@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X/Twitter Location Flags, Time & Blocker",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Adds country flags to X/Twitter usernames and lets you auto-hide posts from specific countries. Fast, private, and community-driven.",
   "permissions": [
     "activeTab",
@@ -9,13 +9,13 @@
     "tabs"
   ],
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "Twitter Location Flag",
     "default_icon": {
       "16": "icons/16.png",
       "48": "icons/48.png",
       "128": "icons/128.png"
-    }
+    },
+    "default_popup": "popup.html",
+    "default_title": "Twitter Location Flag"
   },
   "icons": {
     "16": "icons/16.png",
@@ -33,23 +33,23 @@
   ],
   "content_scripts": [
     {
-      "matches": [
-        "https://x.com/*",
-        "https://twitter.com/*"
-      ],
       "js": [
         "countryFlags.js",
         "content.js"
       ],
-      "run_at": "document_idle"
-    },
-    {
       "matches": [
         "https://x.com/*",
         "https://twitter.com/*"
       ],
+      "run_at": "document_idle"
+    },
+    {
       "js": [
         "pageScript.js"
+      ],
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
       ],
       "run_at": "document_start",
       "world": "MAIN"
@@ -57,24 +57,25 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": [
-        "pageScript.js"
-      ],
       "matches": [
         "https://x.com/*",
         "https://twitter.com/*"
+      ],
+      "resources": [
+        "pageScript.js",
+        "world-map.svg"
       ]
     }
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "twitter-flags@incconutwo.com",
-      "strict_min_version": "109.0",
       "data_collection_permissions": {
         "required": [
           "websiteContent"
         ]
-      }
+      },
+      "id": "twitter-flags@incconutwo.com",
+      "strict_min_version": "109.0"
     }
   }
 }
