@@ -1,6 +1,7 @@
 // Popup script
 const TOGGLE_KEY = 'extension_enabled';
 const BLOCKED_COUNTRIES_KEY = 'blocked_countries';
+const BLOCKED_REGIONS_KEY = 'blocked_regions';
 const VERIFIED_ONLY_KEY = 'verified_only_mode';
 const AUTO_BLOCK_KEY = 'auto_block_mode';
 const PASSPORT_MODE_KEY = 'passport_mode';
@@ -23,6 +24,7 @@ const VERIFY_PRO_URL = `${API_URL}/verify-pro`;
 let els = {};
 
 let blockedCountries = [];
+let blockedRegions = [];
 let isDropdownLoaded = false;
 
 // --- Helpers ---
@@ -267,14 +269,41 @@ function toggleCountry(country, add) {
 
 function renderBlockedList() {
   els.list.textContent = '';
-  if (blockedCountries.length === 0) {
+  if (blockedCountries.length === 0 && blockedRegions.length === 0) {
     const empty = document.createElement('span');
     empty.className = 'empty-msg';
-    empty.textContent = 'No countries blocked';
+    empty.textContent = 'No countries or regions blocked';
     els.list.appendChild(empty);
     return;
   }
   const fragment = document.createDocumentFragment();
+
+  // Render blocked regions
+  if (typeof WORLD_REGIONS !== 'undefined') {
+    blockedRegions.forEach(regId => {
+      const reg = WORLD_REGIONS[regId] || { name: regId, icon: '🌍', countryCount: 0 };
+      const chip = document.createElement('div');
+      chip.className = 'chip chip-region';
+      chip.style.backgroundColor = 'rgba(29, 155, 240, 0.12)';
+      chip.style.borderColor = 'rgba(29, 155, 240, 0.4)';
+      const iconSpan = document.createElement('span');
+      iconSpan.textContent = reg.icon + ' ';
+      chip.appendChild(iconSpan);
+      chip.appendChild(document.createTextNode(reg.name));
+      
+      const removeBtn = document.createElement('span');
+      removeBtn.className = 'chip-remove';
+      removeBtn.textContent = '×';
+      removeBtn.title = 'Remove ' + reg.name;
+      removeBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleRegion(regId, false);
+      };
+      chip.appendChild(removeBtn);
+      fragment.appendChild(chip);
+    });
+  }
+
   blockedCountries.forEach(country => {
     const chip = document.createElement('div');
     chip.className = 'chip';
@@ -297,6 +326,18 @@ function renderBlockedList() {
     fragment.appendChild(chip);
   });
   els.list.appendChild(fragment);
+}
+
+function toggleRegion(regionId, add) {
+  if (add) {
+    if (!blockedRegions.includes(regionId)) blockedRegions.push(regionId);
+  } else {
+    blockedRegions = blockedRegions.filter(r => r !== regionId);
+  }
+  chrome.storage.local.set({ [BLOCKED_REGIONS_KEY]: blockedRegions }, () => {
+    notifyContentScript({ type: 'blockedRegionsUpdate', regions: blockedRegions });
+  });
+  renderBlockedList();
 }
 
 function populateDropdown() {
@@ -367,6 +408,11 @@ function renderDebugUI() {
   btnUpdate.id = 'dbg-test-update';
   btnUpdate.textContent = 'Test Update Popup';
   btnUpdate.style.cssText = 'cursor:pointer;padding:6px;background:#303134;border:1px solid #5f6368;color:white;border-radius:4px;';
+
+  const btnChangelog = document.createElement('button');
+  btnChangelog.id = 'dbg-test-changelog';
+  btnChangelog.textContent = 'Test Changelog UI (In-Page)';
+  btnChangelog.style.cssText = 'cursor:pointer;padding:6px;background:#303134;border:1px solid #5f6368;color:white;border-radius:4px;';
   
   const btnClear = document.createElement('button');
   btnClear.id = 'dbg-clear-cache';
@@ -467,11 +513,30 @@ function renderDebugUI() {
     });
   });
 
-  grid.append(btnUpdate, btnClear, btnWelcome, btnM100, btnM500, btnM2500, btnTriggerRating, btnResetRating);
+  grid.append(btnUpdate, btnChangelog, btnClear, btnWelcome, btnM100, btnM500, btnM2500, btnTriggerRating, btnResetRating);
   panel.append(header, grid, sourceLabel, sourceSelect, bannerLabel);
   document.body.appendChild(panel);
 
   btnUpdate.onclick = () => showFullScreenUpdate('9.9.9-TEST');
+  btnChangelog.onclick = () => {
+    const version = chrome.runtime.getManifest().version;
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs[0];
+      if (!tab) {
+        btnChangelog.textContent = '⚠️ No active tab';
+        setTimeout(() => btnChangelog.textContent = 'Test Changelog UI (In-Page)', 2000);
+        return;
+      }
+      chrome.tabs.sendMessage(tab.id, { type: 'showChangelogModal', version }, (res) => {
+        if (chrome.runtime.lastError || !res?.ok) {
+          btnChangelog.textContent = '⚠️ Reload ext & refresh X tab';
+        } else {
+          btnChangelog.textContent = '✅ Opened on X Tab';
+        }
+        setTimeout(() => btnChangelog.textContent = 'Test Changelog UI (In-Page)', 2500);
+      });
+    });
+  };
   btnClear.onclick = () => {
     // Remove all versioned cache keys and the specific v4 key
     chrome.storage.local.get(null, (all) => {
@@ -517,12 +582,13 @@ function init() {
     return;
   }
 
-  chrome.storage.local.get([TOGGLE_KEY, BLOCKED_COUNTRIES_KEY, DEBUG_STORAGE_KEY, VERIFIED_ONLY_KEY, AUTO_BLOCK_KEY, PASSPORT_MODE_KEY, ALWAYS_LOAD_COMMENTS_KEY, BLOCK_VPN_KEY, BYPASS_FOLLOWED_KEY, STATS_KEY, 'has_rated', 'dismissed_rating'], (res) => {
+  chrome.storage.local.get([TOGGLE_KEY, BLOCKED_COUNTRIES_KEY, BLOCKED_REGIONS_KEY, DEBUG_STORAGE_KEY, VERIFIED_ONLY_KEY, AUTO_BLOCK_KEY, PASSPORT_MODE_KEY, ALWAYS_LOAD_COMMENTS_KEY, BLOCK_VPN_KEY, BYPASS_FOLLOWED_KEY, STATS_KEY, 'has_rated', 'dismissed_rating'], (res) => {
     // 1. Setup State
     const isEnabled = res[TOGGLE_KEY] !== undefined ? res[TOGGLE_KEY] : DEFAULT_ENABLED;
     updateToggle(isEnabled);
     
-    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY] : [];
+    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY].map(c => resolveCountryName(c) || c) : [];
+    blockedRegions = Array.isArray(res[BLOCKED_REGIONS_KEY]) ? res[BLOCKED_REGIONS_KEY] : [];
     renderBlockedList();
     
     // Setup new toggles
@@ -947,11 +1013,21 @@ function initProModal() {
     activateProBtn.textContent = 'Verifying...';
     if (proActivationStatus) proActivationStatus.hidden = true;
 
+    // Passively detect active Twitter handle from current tab
+    let activeTwitterHandle = null;
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (tab?.id && tab?.url && (tab.url.includes('twitter.com') || tab.url.includes('x.com'))) {
+        const resp = await chrome.tabs.sendMessage(tab.id, { type: 'getCurrentTwitterUsername' }).catch(() => null);
+        if (resp?.username) activeTwitterHandle = resp.username;
+      }
+    } catch (_) {}
+
     try {
       const response = await fetch(VERIFY_PRO_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ key: key })
+        body: JSON.stringify({ key: key, twitter_username: activeTwitterHandle })
       });
 
       const data = await response.json();

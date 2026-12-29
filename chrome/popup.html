@@ -597,17 +597,17 @@
 
   <!-- Rating Widget (For active users) -->
   <div id="ratingWidget" class="rating-widget" hidden>
-    <button id="closeRatingWidget" class="rating-close-btn" aria-label="Dismiss">×</button>
+    <button id="closeRatingWidget" class="rating-close-btn" aria-label="Dismiss">Ã—</button>
     <div class="rating-header">
       <h3>Enjoying the extension?</h3>
       <p>Please take a second to rate us! Your feedback helps us improve.</p>
     </div>
     <div class="rating-stars" id="ratingStars">
-      <span class="star" data-value="1">★</span>
-      <span class="star" data-value="2">★</span>
-      <span class="star" data-value="3">★</span>
-      <span class="star" data-value="4">★</span>
-      <span class="star" data-value="5">★</span>
+      <span class="star" data-value="1">â˜…</span>
+      <span class="star" data-value="2">â˜…</span>
+      <span class="star" data-value="3">â˜…</span>
+      <span class="star" data-value="4">â˜…</span>
+      <span class="star" data-value="5">â˜…</span>
     </div>
     <div id="ratingFeedbackBox" class="rating-feedback-box" hidden>
       <textarea id="ratingComment" placeholder="Write a comment (optional)..."></textarea>
@@ -645,7 +645,7 @@
   <div class="toggle-container">
     <span class="toggle-label">
       Verified Only
-      <span class="tooltip-icon" data-tooltip="Hide only accounts with blue checkmarks">i</span>
+      <span class="tooltip-icon" data-tooltip="Only block accounts that have an official X checkmark">i</span>
     </span>
     <div class="toggle-switch" id="verifiedOnlyToggle"></div>
   </div>
@@ -699,7 +699,7 @@
       </svg>
     </span>
     <span class="dashboard-btn-text">Open Feed Dashboard</span>
-    <span class="dashboard-btn-arrow">→</span>
+    <span class="dashboard-btn-arrow">â†’</span>
   </button>
 
   <!-- Quick Stats Preview -->
@@ -823,10 +823,28 @@
       </div>
 
       <div class="pro-perks-list">
+        <!-- TEMP hotfix: hide continent/region auto-hide perk until UI is finished
+        <div class="pro-perk-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#1d9bf0" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg> <b>Auto-Hide Entire Continents & Regions</b> (e.g. Africa, Middle East)</div>
+        -->
         <div class="pro-perk-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="#f59e0b"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg> <b>Turbo Speed</b>: Instant cloud resolution</div>
         <div class="pro-perk-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#00ba7c" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> <b>Exception Rules</b>: Whitelist specific accounts</div>
         <div class="pro-perk-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="#fbbf24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <b>Supporter Badge</b>: Visual flair next to flags</div>
         <div class="pro-perk-item"><svg width="14" height="14" viewBox="0 0 24 24" fill="#f91880"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg> <b>Keep this extension free & independent</b></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; margin-bottom:12px; gap:6px; font-size:11px;">
+        <div style="flex:1; background:rgba(0,0,0,0.03); border:1px solid #e1e8ed; border-radius:8px; padding:6px 4px; text-align:center;">
+          <div style="color:#536471; font-size:9.5px;">Monthly</div>
+          <div style="font-weight:700; color:#f59e0b;">$2.99/mo</div>
+        </div>
+        <div style="flex:1.2; background:rgba(245,158,11,0.08); border:1px solid #f59e0b; border-radius:8px; padding:6px 4px; text-align:center;">
+          <div style="color:#f59e0b; font-size:9.5px; font-weight:800;">★ LIFETIME</div>
+          <div style="font-weight:800; color:#f59e0b;">$9.99</div>
+        </div>
+        <div style="flex:1; background:rgba(0,0,0,0.03); border:1px solid #e1e8ed; border-radius:8px; padding:6px 4px; text-align:center;">
+          <div style="color:#536471; font-size:9.5px;">VIP Patron</div>
+          <div style="font-weight:700; color:#f59e0b;">$25</div>
+        </div>
       </div>
 
       <div class="ticket-section" id="proCodeSection">
@@ -846,7 +864,7 @@
 
       <a href="https://ko-fi.com/incconutwo" target="_blank" id="kofiProLink" class="kofi-btn" style="gap:6px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="#ffffff"><path d="M23.881 8.948c-.773-4.085-4.859-4.593-4.859-4.593H.723c-.604 0-.679.798-.679.798s-.082 7.324-.022 11.822c.164 2.424 2.586 2.672 2.586 2.672s8.267-.023 11.966-.049c2.438-.426 2.683-2.566 2.658-3.734 4.352.24 7.422-2.831 6.649-6.916zm-11.062 3.511c-1.246 1.453-4.011 3.976-4.011 3.976s-.121.119-.31.023c-.076-.057-.108-.09-.108-.09-.443-.441-3.368-3.049-4.034-3.954-.709-.965-1.041-2.7-.091-3.71.951-1.01 3.005-1.086 4.363.407 0 0 1.565-1.782 3.468-.963 1.904.82 1.832 3.011.723 4.311zm6.173.478c-.928.116-1.682.028-1.682.028V7.284h1.77s1.971.551 1.971 2.638c0 1.913-.985 2.667-2.059 3.015z"/></svg>
-        Support on Ko-fi ($5+)
+        Support on Ko-fi & Unlock Pro
       </a>
       <span class="pro-subnote">Add your code to your Ko-fi message for instant auto-unlock!</span>
 
@@ -871,7 +889,7 @@
     </div>
     <!-- Inline Feedback Box -->
     <div id="feedbackBox" class="feedback-box" hidden>
-      <button id="closeFeedback" class="feedback-close-btn" aria-label="Close">×</button>
+      <button id="closeFeedback" class="feedback-close-btn" aria-label="Close">Ã—</button>
       <textarea id="feedbackInput" placeholder="Tell us what you think..."></textarea>
       <button id="sendFeedback" class="feedback-send-btn">Send Feedback</button>
       <div id="feedbackStatus" class="feedback-status" hidden></div>

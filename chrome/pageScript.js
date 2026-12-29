@@ -24,6 +24,17 @@
     }
   }
 
+  // Known AboutAccountQuery IDs, newest first. Only used if sniffing fails.
+  const FALLBACK_QUERY_IDS = ['R6gGgMGsdart9aosWYQybw', 'XRqGa7EeokUU5kppkh13EA', 'GsbGOVoqyItTRx7Cr4owgQ'];
+
+  // Matches both X web clients: x.com/i/api/graphql/... (legacy) and api.x.com/graphql/... (2026 UI)
+  const GRAPHQL_URL_RE = /(\/i\/api\/graphql\/|\/\/api\.(x|twitter)\.com\/graphql\/)/;
+
+  function toUrlString(input) {
+    if (typeof input === 'string') return input;
+    return input?.url || input?.href || '';
+  }
+
   // Hardcoded fallback — only used if sniffing fails
   const FALLBACK_BEARER = 'Bearer AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
 
@@ -132,7 +143,8 @@
       if (sName && typeof sName === 'string') {
         const uLegacy = current.legacy || {};
         const profile = current.about_profile || uLegacy.about_profile || current.user_profile || null;
-        const isFollow = !!(current.following || uLegacy.following || current.viewer_relationship?.following);
+        const isFollow = !!(current.following || uLegacy.following || current.viewer_relationship?.following ||
+                            current.is_following === true || current.relationship_perspectives?.following === true);
         const hasAccountBasedIn = !!profile?.account_based_in;
         const loc = profile?.account_based_in || null;
         const isVer = !!(
@@ -140,7 +152,10 @@
           current.is_blue_verified ||
           uLegacy.verified ||
           uLegacy.verified_type ||
-          current.verification_info?.is_identity_verified
+          current.verification_info?.is_identity_verified ||
+          current.verification?.is_blue_verified ||
+          current.verification?.verified ||
+          current.verification?.verified_type
         );
         const utc = current.utc_offset ?? uLegacy.utc_offset ?? null;
         const tz = current.time_zone ?? uLegacy.time_zone ?? null;
@@ -237,29 +252,37 @@
       } catch (e) {}
     }
     
-    // Method 2: Fallback — try known recent IDs
-    const fallbackIds = ['XRqGa7EeokUU5kppkh13EA', 'GsbGOVoqyItTRx7Cr4owgQ'];
-    for (const id of fallbackIds) {
-      try {
-        const testUrl = `${window.location.origin}/i/api/graphql/${id}/AboutAccountQuery?variables=${encodeURIComponent(JSON.stringify({screenName: "x"}))}`;
-        const resp = await fetchWithTimeout(testUrl, {
-          method: 'GET',
-          credentials: 'include',
-          headers: twitterHeaders || { 'Accept': 'application/json' },
-          referrerPolicy: 'origin-when-cross-origin'
-        }, 5000);
-        // 400 = wrong query ID, 403/404 = wrong user but valid ID
-        if (resp.status !== 400) {
-          activeQueryId = id;
-          queryIdDiscovered = true;
-          return activeQueryId;
-        }
-      } catch (e) {}
-    }
-    
-    // Last resort fallback
-    activeQueryId = fallbackIds[0];
+    // Method 2: Fallback to the newest known ID (fetchAboutAccount rotates if it is stale)
+    activeQueryId = FALLBACK_QUERY_IDS[0];
     return activeQueryId;
+  }
+
+  async function fetchAboutAccount(screenName) {
+    const variables = encodeURIComponent(JSON.stringify({
+      screenName,
+      __relay_internal__pv__xclientsfeaturesappviewerisloggedinrelayprovider: true
+    }));
+    const isXHost = /(^|\.)x\.com$/.test(window.location.hostname);
+    const base = isXHost ? 'https://api.x.com/graphql' : `${window.location.origin}/i/api/graphql`;
+    const candidates = [...new Set([await discoverQueryId(), ...FALLBACK_QUERY_IDS])];
+
+    let response = null;
+    for (const id of candidates) {
+      response = await fetchWithTimeout(`${base}/${id}/AboutAccountQuery?variables=${variables}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: twitterHeaders || { 'Accept': 'application/json' },
+        referrerPolicy: 'origin-when-cross-origin'
+      }, 5000);
+
+      // 400 / 404 / 422 = stale query ID, try the next one
+      if (![400, 404, 422].includes(response.status)) {
+        activeQueryId = id;
+        queryIdDiscovered = true;
+        break;
+      }
+    }
+    return response;
   }
 
   function sniffQueryId(url) {
@@ -293,13 +316,17 @@
     }
     
     // Sanitize headers to prevent credential leakage (delete cookies & session IDs)
-    const sensitive = ['cookie', 'cookie2', 'authorization-x', 'x-client-uuid'];
+    // x-client-transaction-id is single-use per request, so it must never be replayed
+    const sensitive = ['cookie', 'cookie2', 'authorization-x', 'x-client-uuid', 'x-client-transaction-id'];
     for (const key of Object.keys(headerObj)) {
       if (sensitive.includes(key.toLowerCase())) {
         delete headerObj[key];
       }
     }
     
+    // Ignore unauthenticated calls so they can't overwrite a good header set
+    if (!Object.keys(headerObj).some(k => k.toLowerCase() === 'authorization')) return;
+
     twitterHeaders = headerObj;
     headersReady = true;
     if (headersPromiseResolver) {
@@ -320,20 +347,20 @@
 
   const originalFetch = window.fetch;
   window.fetch = async function(...args) {
-    const [url, options] = args;
+    const [input, options] = args;
+    const url = toUrlString(input);
     sniffQueryId(url);
-    if (typeof url === 'string' && url.includes('/i/api/graphql')) {
-      if (options?.headers) captureHeaders(options.headers);
+    if (GRAPHQL_URL_RE.test(url)) {
+      const reqHeaders = options?.headers || input?.headers;
+      if (reqHeaders) captureHeaders(reqHeaders);
       
       // SNOOP: Intercept the response to find users
+      // Never re-send on failure: this also carries posts, likes and follows
+      const response = await originalFetch.apply(this, args);
       try {
-        const response = await originalFetch.apply(this, args);
-        const clone = response.clone();
-        clone.json().then(data => broadcastPassiveData(data)).catch(() => {});
-        return response;
-      } catch(e) {
-        return originalFetch.apply(this, args);
-      }
+        response.clone().json().then(data => broadcastPassiveData(data)).catch(() => {});
+      } catch (_) {}
+      return response;
     }
     return originalFetch.apply(this, args);
   };
@@ -343,11 +370,13 @@
     this._url = url;
     sniffQueryId(url);
     this.addEventListener('load', () => {
-      if (this._url && (this._url.includes('/i/api/graphql') || this._url.includes('/1.1/')) && this.responseText) {
-        try {
-          const data = JSON.parse(this.responseText);
-          broadcastPassiveData(data);
-        } catch(e) {}
+      const reqUrl = toUrlString(this._url);
+      if ((GRAPHQL_URL_RE.test(reqUrl) || reqUrl.includes('/1.1/')) && (!this.responseType || this.responseType === 'text') && this.responseText) {
+        // Parsing large timelines here would hold up X's own handling of the response
+        const text = this.responseText;
+        window.requestIdleCallback(() => {
+          try { broadcastPassiveData(JSON.parse(text)); } catch(e) {}
+        });
       }
     });
     return originalXHROpen.apply(this, [method, url, ...rest]);
@@ -355,7 +384,7 @@
 
   const originalXHRSend = XMLHttpRequest.prototype.send;
   XMLHttpRequest.prototype.send = function(...args) {
-    if (this._url?.includes('/i/api/graphql') && this._headers) {
+    if (GRAPHQL_URL_RE.test(toUrlString(this._url)) && this._headers) {
       captureHeaders(this._headers);
     }
     return originalXHRSend.apply(this, args);
@@ -424,34 +453,8 @@
         ]);
       }
       
-      // Ensure we have a valid query ID
-      await discoverQueryId();
-
       try {
-        const variables = encodeURIComponent(JSON.stringify({ screenName }));
-        const baseUrl = window.location.origin;
-        let url = `${baseUrl}/i/api/graphql/${activeQueryId}/AboutAccountQuery?variables=${variables}`;
-        
-        let response = await fetchWithTimeout(url, {
-          method: 'GET',
-          credentials: 'include',
-          headers: twitterHeaders || { 'Accept': 'application/json' },
-          referrerPolicy: 'origin-when-cross-origin'
-        }, 5000);
-
-        // If 400, the query ID is stale — re-discover and retry once
-        if (response.status === 400 && queryIdDiscovered) {
-          queryIdDiscovered = false;
-          activeQueryId = null;
-          await discoverQueryId();
-          url = `${baseUrl}/i/api/graphql/${activeQueryId}/AboutAccountQuery?variables=${variables}`;
-          response = await fetchWithTimeout(url, {
-            method: 'GET',
-            credentials: 'include',
-            headers: twitterHeaders || { 'Accept': 'application/json' },
-            referrerPolicy: 'origin-when-cross-origin'
-          }, 5000);
-        }
+        const response = await fetchAboutAccount(screenName);
 
         if (response.ok) {
           const data = await response.json();
@@ -464,9 +467,22 @@
           const verified = userResult?.is_blue_verified === true || 
                            userResult?.verified === true ||
                            userResult?.legacy?.verified === true ||
-                           userResult?.legacy?.is_blue_verified === true;
-          const following = userResult?.legacy?.following === true || userResult?.following === true;
-          sendToContent('__userDataResponse', { screenName, location, verified, is_region, following, requestId, is_account_based_in: !!location });
+                           userResult?.legacy?.is_blue_verified === true ||
+                           userResult?.verification?.is_blue_verified === true ||
+                           userResult?.verification?.verified === true;
+          const following = userResult?.legacy?.following === true || userResult?.following === true ||
+                            userResult?.is_following === true || userResult?.relationship_perspectives?.following === true;
+          const hasConfirmedProfile = Boolean(userResult && userResult.__typename !== 'UserUnavailable');
+          sendToContent('__userDataResponse', {
+            screenName,
+            location,
+            verified,
+            is_region,
+            following,
+            requestId,
+            is_account_based_in: !!location,
+            confirmedProfile: hasConfirmedProfile
+          });
         } else {
           if (response.status === 429) {
             const reset = response.headers.get('x-rate-limit-reset');
@@ -475,10 +491,10 @@
               sendToContent('__rateLimitInfo', { resetTime: parseInt(reset), waitTime });
             }
           }
-          sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId, isRateLimited: response.status === 429 });
+          sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId, isRateLimited: response.status === 429, confirmedProfile: false });
         }
       } catch (error) {
-        sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId });
+        sendToContent('__userDataResponse', { screenName, location: null, verified: false, requestId, confirmedProfile: false });
       }
     }
 

@@ -1,7 +1,7 @@
 // Centralized Settings Manager
 // Settings are loaded once here and shared with all content scripts via messaging
 
-const SETTINGS_KEYS = ['extension_enabled', 'blocked_countries', 'verified_only_mode', 'auto_block_mode', 'passport_mode', 'dev_data_source', 'always_load_comments', 'block_vpn_mode', 'bypass_followed_mode'];
+const SETTINGS_KEYS = ['extension_enabled', 'blocked_countries', 'blocked_regions', 'verified_only_mode', 'auto_block_mode', 'passport_mode', 'dev_data_source', 'always_load_comments', 'block_vpn_mode', 'bypass_followed_mode'];
 const STATS_KEY = 'extension_stats';
 const TOTAL_COUNTRIES = 195;
 const TELEMETRY_ENDPOINT = 'https://twitter-countries-api.tnemoroccan.workers.dev/telemetry';
@@ -16,6 +16,7 @@ async function loadSettings() {
   cachedSettings = {
     extension_enabled: result.extension_enabled ?? true,
     blocked_countries: result.blocked_countries || [],
+    blocked_regions: result.blocked_regions || [],
     verified_only_mode: result.verified_only_mode ?? false,
     auto_block_mode: result.auto_block_mode ?? false,
     passport_mode: result.passport_mode ?? true,
@@ -133,13 +134,13 @@ const MILESTONE_CONFIGS = {
     url: "https://chromewebstore.google.com/detail/xtwitter-country-flags-bl/dgodabjkaifjlhpcapiohikkklnailla/reviews?utm_source=milestone100"
   },
   500: {
-    message: "Whoa! You've officially hidden 500 spam posts.\n\nOur Cloudflare database processes thousands of requests daily to keep your feed clean. Support with $5 on Ko-fi to unlock Lifetime Pro!",
-    buttonText: "Support $5 (Get Lifetime Pro)",
+    message: "Whoa! You've officially hidden 500 spam posts.\n\nOur Cloudflare database processes thousands of requests daily to keep your feed clean. Consider supporting with $5 on Ko-fi to help keep the servers running!",
+    buttonText: "Support on Ko-fi",
     url: "https://ko-fi.com/incconutwo?ref=milestone500"
   },
   2500: {
-    message: "2,500+ posts hidden! You're a power user. Help keep the servers running and unlock Lifetime Pro by supporting $5 on Ko-fi!",
-    buttonText: "Support $5 (Lifetime Pro)",
+    message: "2,500+ posts hidden! You're a power user. Help keep the servers running and independent by supporting $5 on Ko-fi!",
+    buttonText: "Support on Ko-fi",
     url: "https://ko-fi.com/incconutwo?ref=milestone2500"
   }
 };
@@ -148,15 +149,15 @@ const SCANNED_MILESTONE_CONFIGS = {
   500: {
     key: 'scanned_500',
     count: 500,
-    message: "You've spotted 500 user locations on X!\n\nOur community database runs 24/7 to show instant flags without slowing down your feed. Chip in $5 on Ko-fi to help cover server costs & get Lifetime Pro!",
-    buttonText: "Support $5 (Get Lifetime Pro)",
+    message: "You've spotted 500 user locations on X!\n\nOur community database runs 24/7 to show instant flags without slowing down your feed. Chip in $5 on Ko-fi to help cover server costs!",
+    buttonText: "Support on Ko-fi",
     url: "https://ko-fi.com/incconutwo?ref=scanned500"
   },
   2500: {
     key: 'scanned_2500',
     count: 2500,
-    message: "2,500+ user locations revealed!\n\nYou're a true power user! Help keep this extension 100% independent and ad-free; support with $5 on Ko-fi and get Lifetime Pro!",
-    buttonText: "Support $5 (Lifetime Pro)",
+    message: "2,500+ user locations revealed!\n\nYou're a true power user! Help keep this extension 100% independent and ad-free by supporting on Ko-fi!",
+    buttonText: "Support on Ko-fi",
     url: "https://ko-fi.com/incconutwo?ref=scanned2500"
   }
 };
@@ -170,6 +171,11 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 
   if (request.type === 'sendTelemetry') {
     sendTelemetry(request.url, request.eventName, request.data);
+    return false;
+  }
+
+  if (request.type === 'openDashboard') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('dashboard.html') });
     return false;
   }
 
@@ -279,9 +285,9 @@ chrome.runtime.onInstalled.addListener((details) => {
       version,
       previous_version: details.previousVersion || 'unknown'
     });
-    chrome.tabs.create({
-      url: chrome.runtime.getURL('dashboard.html?update=true')
-    });
+    // Flag pending update so the changelog appears non-intrusively when the user opens X,
+    // instead of jarringly opening a default new tab in the background.
+    chrome.storage.local.set({ pending_changelog_version: version });
   }
 });
 

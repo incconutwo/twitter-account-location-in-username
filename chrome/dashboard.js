@@ -3,9 +3,23 @@
 // Constants
 const STATS_KEY = 'extension_stats';
 const BLOCKED_COUNTRIES_KEY = 'blocked_countries';
-const REGIONAL_INDICATOR_OFFSET = 127397;
+const BLOCKED_REGIONS_KEY = 'blocked_regions';
 
 let blockedCountries = [];
+let blockedRegions = [];
+
+function isCountryBlocked(country) {
+  if (!country) return false;
+  if (blockedCountries.includes(country)) return true;
+  if (blockedRegions.length && typeof WORLD_REGIONS !== 'undefined') {
+    const lc = country.toLowerCase();
+    for (const regId of blockedRegions) {
+      const reg = WORLD_REGIONS[regId];
+      if (reg && reg.countrySet && reg.countrySet.has(lc)) return true;
+    }
+  }
+  return false;
+}
 
 // DOM Elements
 const els = {
@@ -40,19 +54,7 @@ function trackDashboardEvent(name, data) {
 
 // --- Helpers ---
 
-// Convert Flag Emoji to ISO 2-letter code (e.g. 🇺🇸 -> US)
-function getIsoCodeFromEmoji(emoji) {
-  if (!emoji) return null;
-  // Group UK subdivision flags into the United Kingdom ISO code
-  if (["🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "🏴󠁧󠁢󠁷󠁬󠁳󠁿"].includes(emoji)) return "GB";
-  const chars = Array.from(emoji);
-  if (chars.length !== 2) return null;
-  
-  const c1 = chars[0].codePointAt(0) - REGIONAL_INDICATOR_OFFSET;
-  const c2 = chars[1].codePointAt(0) - REGIONAL_INDICATOR_OFFSET;
-  
-  return String.fromCharCode(c1) + String.fromCharCode(c2);
-}
+
 
 
 
@@ -78,36 +80,52 @@ async function loadAndRenderMap(countryCounts) {
     const svg = els.mapContainer.querySelector('svg');
     if (!svg) return;
 
-    // Calculate max count for heat map
-    const maxCount = Math.max(...Object.values(countryCounts), 1);
-    
+    // Aggregate counts by ISO code so each SVG territory receives its true, full count exactly once without alias collisions
+    const isoData = {};
+    for (const [countryName, count] of Object.entries(countryCounts || {})) {
+      if (!count || count <= 0) continue;
+      const flag = COUNTRY_FLAGS[countryName];
+      if (!flag) continue;
+      const iso = getIsoCodeFromEmoji(flag);
+      if (!iso) continue;
+
+      if (!isoData[iso]) {
+        const canonical = (typeof ISO_TO_CANONICAL !== 'undefined' && ISO_TO_CANONICAL[iso]) || { name: countryName, flag };
+        isoData[iso] = {
+          countryName: canonical.name,
+          flag: canonical.flag,
+          count: 0
+        };
+      }
+      isoData[iso].count += count;
+    }
+
+    const countsList = Object.values(isoData).map(d => d.count);
+    const maxCount = countsList.length > 0 ? Math.max(...countsList, 1) : 1;
+
     // Apply colors to countries
-    Object.keys(COUNTRY_FLAGS).forEach(countryName => {
-      const count = countryCounts[countryName] || 0;
-      if (count === 0) return;
-      
-      const emoji = COUNTRY_FLAGS[countryName];
-      const iso = getIsoCodeFromEmoji(emoji);
-      if (!iso) return;
-      
+    Object.entries(isoData).forEach(([iso, data]) => {
       // Find element by ID (ISO code) - map uses lowercase
       // Could be a <path> directly or a <g> (group) containing multiple paths
       const element = svg.getElementById(iso.toLowerCase());
       if (element) {
         // Logarithmic scale for better visual distribution
-        const intensity = Math.ceil((Math.log(count + 1) / Math.log(maxCount + 1)) * 8);
-        element.classList.add(`heat-${Math.max(1, Math.min(8, intensity))}`);
+        const intensity = Math.ceil((Math.log(data.count + 1) / Math.log(maxCount + 1)) * 8);
+        const heatClass = `heat-${Math.max(1, Math.min(8, intensity))}`;
+        element.classList.add(heatClass);
         element.classList.add('highlighted');
-        element.dataset.country = countryName;
-        element.dataset.count = count;
-        element.dataset.flag = emoji;
-        
-        // If it's a group, also add data attributes to child paths for tooltip hover
+        element.dataset.country = data.countryName;
+        element.dataset.count = data.count;
+        element.dataset.flag = data.flag;
+
+        // If it's a group, also add heat class and data attributes to child paths for tooltip hover
         if (element.tagName.toLowerCase() === 'g') {
           element.querySelectorAll('path').forEach(childPath => {
-            childPath.dataset.country = countryName;
-            childPath.dataset.count = count;
-            childPath.dataset.flag = emoji;
+            childPath.classList.add(heatClass);
+            childPath.classList.add('highlighted');
+            childPath.dataset.country = data.countryName;
+            childPath.dataset.count = data.count;
+            childPath.dataset.flag = data.flag;
           });
         }
       }
@@ -140,9 +158,9 @@ function showTooltip(e, country, flag, count) {
   els.tooltip.hidden = false;
   // Use Twemoji image instead of text flag mainly for Windows support
   els.tooltipFlag.innerHTML = `<img src="${getTwemojiUrl(flag)}" alt="${flag}" style="width:1.5em; height:auto; display:block;">`;
-  const isBlocked = blockedCountries.includes(country);
+  const isBlocked = isCountryBlocked(country);
   els.tooltipCountry.innerHTML = `${country}${isBlocked ? ' <span class="tooltip-badge-blocked">Blocked</span>' : ''}`;
-  els.tooltipCount.textContent = `${formatCount(parseInt(count))} users`;
+  els.tooltipCount.textContent = `${formatCount(parseInt(count))} accounts`;
   
   // Positioning
   const x = e.clientX;
@@ -203,7 +221,7 @@ function updateCountryBlockButtons() {
   document.querySelectorAll('.country-block-btn').forEach(btn => {
     const country = btn.dataset.country;
     if (!country) return;
-    const isBlocked = blockedCountries.includes(country);
+    const isBlocked = isCountryBlocked(country);
     btn.classList.toggle('is-blocked', isBlocked);
     btn.innerHTML = isBlocked ? BLOCKED_ICON_SVG : 'Block';
     btn.title = isBlocked ? `Unblock ${country}` : `Block posts from ${country}`;
@@ -235,7 +253,7 @@ function renderCountryList(sortedData) {
     
     // Bar width percentage
     const barWidth = (item.count / maxCount) * 100;
-    const isBlocked = blockedCountries.includes(item.country);
+    const isBlocked = isCountryBlocked(item.country);
     
     div.innerHTML = `
       <div class="${rankClass}">#${index + 1}</div>
@@ -306,9 +324,9 @@ function setupShareButton(totalScanned, countryArray, totalCountries) {
   btn.addEventListener('click', () => {
     trackDashboardEvent('share_clicked');
     const rankLabels = ['1.', '2.', '3.'];
-    const top3 = countryArray.slice(0, 3).map((c, i) => `${rankLabels[i]} ${c.flag} ${c.country} (${formatCount(c.count)} users)`).join('\n');
+    const top3 = countryArray.slice(0, 3).map((c, i) => `${rankLabels[i]} ${c.flag} ${c.country} (${formatCount(c.count)} accounts)`).join('\n');
     
-    const text = `My X Feed Passport is getting stamped!\nI've discovered users from ${totalCountries}/195 countries on my timeline.\n\nMy top locations:\n${top3}\n\nTrack your feed geography: https://chromewebstore.google.com/detail/xtwitter-country-flags-bl/dgodabjkaifjlhpcapiohikkklnailla\n\n#DataViz #OpenSource`;
+    const text = `Timeline Geography breakdown on X:\n${totalCountries}/195 countries & regions represented.\n\nTop locations:\n${top3}\n\nhttps://chromewebstore.google.com/detail/xtwitter-country-flags-bl/dgodabjkaifjlhpcapiohikkklnailla\n\n#Analytics #DataViz`;
     
     const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text);
     const width = 600;
@@ -317,6 +335,18 @@ function setupShareButton(totalScanned, countryArray, totalCountries) {
     const top = (window.screen.height / 2) - (height / 2);
     
     window.open(url, '_blank', `width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+  });
+}
+
+function setupSearchFilter() {
+  const searchInput = document.getElementById('countrySearchInput');
+  if (!searchInput) return;
+  searchInput.addEventListener('input', (e) => {
+    const q = e.target.value.toLowerCase().trim();
+    document.querySelectorAll('#countryList .country-item').forEach(item => {
+      const name = item.querySelector('.country-name')?.textContent?.toLowerCase() || '';
+      item.style.display = name.includes(q) ? 'flex' : 'none';
+    });
   });
 }
 
@@ -365,7 +395,7 @@ function setupChangelogModal() {
         if (!hasLoggedOpen && document.visibilityState === 'visible') {
           hasLoggedOpen = true;
           visibleStart = Date.now();
-          trackDashboardEvent('changelog_opened', { version: '1.2.2' });
+          trackDashboardEvent('changelog_opened', { version: '1.2.3' });
         }
       };
       logOpenIfVisible();
@@ -384,7 +414,7 @@ function setupChangelogModal() {
         const activeSeconds = Math.round(activeMs / 1000);
         const bucket = activeSeconds < 3 ? '<3s_skim' : activeSeconds < 10 ? '3-10s_glance' : activeSeconds < 30 ? '10-30s_read' : '30s+_deep_read';
         trackDashboardEvent('changelog_engagement', {
-          version: '1.2.2',
+          version: '1.2.3',
           active_seconds: activeSeconds,
           read_bucket: bucket,
           exit_action: exitAction
@@ -410,6 +440,12 @@ function setupChangelogModal() {
         closeBtn.addEventListener('click', () => {
           logChangelogExit('dismiss_clicked');
           changelogModal.hidden = true;
+          if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+            chrome.storage.local.set({
+              last_seen_changelog_version: '1.2.3',
+              pending_changelog_version: null
+            });
+          }
         });
       }
 
@@ -507,20 +543,45 @@ function setupKofiModal() {
   });
 }
 
+function applyAccentColor(rgbStr) {
+  if (!rgbStr) return;
+  document.documentElement.style.setProperty('--x-accent-rgb', rgbStr);
+  document.documentElement.style.setProperty('--x-blue', `rgb(${rgbStr})`);
+  document.documentElement.style.setProperty('--x-blue-hover', `rgba(${rgbStr}, 0.9)`);
+  document.documentElement.style.setProperty('--x-blue-light', `rgba(${rgbStr}, 0.12)`);
+}
+
 async function init() {
   // Load data
   let stats = { seenCountries: {}, totalScanned: 0 };
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-    const res = await chrome.storage.local.get([STATS_KEY, BLOCKED_COUNTRIES_KEY]);
+    const res = await chrome.storage.local.get([STATS_KEY, BLOCKED_COUNTRIES_KEY, BLOCKED_REGIONS_KEY, 'x_accent_rgb']);
+    if (res.x_accent_rgb) {
+      applyAccentColor(res.x_accent_rgb);
+    }
     stats = res[STATS_KEY] || stats;
-    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY] : [];
+    blockedCountries = Array.isArray(res[BLOCKED_COUNTRIES_KEY]) ? res[BLOCKED_COUNTRIES_KEY].map(c => resolveCountryName(c) || c) : [];
+    blockedRegions = Array.isArray(res[BLOCKED_REGIONS_KEY]) ? res[BLOCKED_REGIONS_KEY] : [];
 
-    // Listen for storage changes from popup
+    // Listen for storage changes from popup or in-page settings
     if (chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === 'local' && changes[BLOCKED_COUNTRIES_KEY]) {
-          blockedCountries = changes[BLOCKED_COUNTRIES_KEY].newValue || [];
-          updateCountryBlockButtons();
+        if (area === 'local') {
+          let updated = false;
+          if (changes.x_accent_rgb) {
+            applyAccentColor(changes.x_accent_rgb.newValue);
+          }
+          if (changes[BLOCKED_COUNTRIES_KEY]) {
+            blockedCountries = (changes[BLOCKED_COUNTRIES_KEY].newValue || []).map(c => resolveCountryName(c) || c);
+            updated = true;
+          }
+          if (changes[BLOCKED_REGIONS_KEY]) {
+            blockedRegions = changes[BLOCKED_REGIONS_KEY].newValue || [];
+            updated = true;
+          }
+          if (updated) {
+            updateCountryBlockButtons();
+          }
         }
       });
     }
@@ -546,12 +607,24 @@ async function init() {
   
   // Update Header Stats
   els.totalUsers.textContent = formatCount(totalScanned);
+  const headerCountEl = document.getElementById('headerUsersCount');
+  if (headerCountEl) {
+    headerCountEl.textContent = formatCount(totalScanned) + ' Accounts';
+  }
+  // Normalize seen countries to canonical names (e.g. USA -> United States) to prevent split/overwritten counts
+  const aggregatedSeenCountries = {};
+  for (const [country, count] of Object.entries(seenCountries)) {
+    if (!count || count <= 0) continue;
+    const canonical = typeof getCanonicalCountryName === 'function' ? getCanonicalCountryName(country) : country;
+    aggregatedSeenCountries[canonical] = (aggregatedSeenCountries[canonical] || 0) + count;
+  }
+
   if (els.totalCountriesCount) {
-    els.totalCountriesCount.textContent = Object.keys(seenCountries).length;
+    els.totalCountriesCount.textContent = Object.keys(aggregatedSeenCountries).length;
   }
   
   // Transform data for map & list
-  const countryArray = Object.entries(seenCountries).map(([country, count]) => ({
+  const countryArray = Object.entries(aggregatedSeenCountries).map(([country, count]) => ({
     country,
     count,
     flag: COUNTRY_FLAGS[country] || '🏳️'
@@ -562,7 +635,25 @@ async function init() {
   
   // Render
   renderCountryList(countryArray);
-  setupShareButton(totalScanned, countryArray, Object.keys(seenCountries).length);
+
+  // Update Top Location Card
+  const topCountryNameEl = document.getElementById('topCountryName');
+  const topCountryFlagEl = document.getElementById('topCountryFlag');
+  const topCountryCountEl = document.getElementById('topCountryCount');
+  if (topCountryNameEl && countryArray.length > 0) {
+    const top = countryArray[0];
+    topCountryNameEl.textContent = top.country;
+    if (topCountryFlagEl) {
+      topCountryFlagEl.innerHTML = `<img src="${getTwemojiUrl(top.flag)}" alt="${top.flag}" style="width:24px;height:auto;display:block;">`;
+    }
+    if (topCountryCountEl) {
+      topCountryCountEl.textContent = `${formatCount(top.count)} accounts`;
+    }
+  } else if (topCountryNameEl) {
+    topCountryNameEl.textContent = 'None yet';
+  }
+  setupSearchFilter();
+  setupShareButton(totalScanned, countryArray, Object.keys(aggregatedSeenCountries).length);
   setupResetButton();
   setupChangelogModal();
   setupKofiModal();
@@ -581,7 +672,7 @@ async function init() {
     }, 100);
   }
 
-  await loadAndRenderMap(seenCountries);
+  await loadAndRenderMap(aggregatedSeenCountries);
   trackDashboardEvent('dashboard_open');
 }
 
